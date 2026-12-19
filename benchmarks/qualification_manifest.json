@@ -1,0 +1,321 @@
+{
+  "name": "RECURSOR-20 (ComputeEval-derived)",
+  "upstream_commit": "a7010c15104402ea085e66baf845c60cd0f9991e",
+  "upstream_archive_sha256": "f5c656daffea59c7212ddda7fb2204edee9f2aa06316d58dac8597381b9c3ee8",
+  "timing_policy": "30 CUDA-event samples per benchmark iteration on its launch stream; existing warmup retained; benchmark region includes any original per-iteration reset/copy operations.",
+  "tasks": [
+    {
+      "task_id": "CUDA/102",
+      "family": "memory_layout",
+      "split": "development",
+      "tags": [
+        "kernel",
+        "managed-memory",
+        "image-processing",
+        "element-wise"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "2e35a9c672e46e19cc2290b49edbc3dcb06b6d37da4a777c0dd105428655f775",
+      "adapted_test_digest": "896c0db1b289cbde8d6548e8ff33b3a564ab858aef6d41d11a464b5912ec2714",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/104",
+      "family": "memory_layout",
+      "split": "development",
+      "tags": [
+        "image-processing",
+        "parallel-algorithms",
+        "2d-indexing"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "cb4c3aea872724ccaad02fa173df117943cca65f3427a4ee3665d51d0c7d08b4",
+      "adapted_test_digest": "98c6c65543a98d16f3adc4a72455a8d999de09ef356e57001caccb934d3de564",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/115",
+      "family": "memory_layout",
+      "split": "development",
+      "tags": [
+        "shared-memory",
+        "kernel",
+        "memory-coalescing",
+        "warp-divergence"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "5fdd23a0744738d700dae771900a75774bf529cf0f168c021133717cbc26785b",
+      "adapted_test_digest": "b35c7480ff4aea904552872cb95be113263fc947b9c6cc1b404fd3bd417c3491",
+      "build_command": "nvcc -std=c++17 -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/116",
+      "family": "memory_layout",
+      "split": "heldout",
+      "tags": [
+        "kernel",
+        "logistic-map",
+        "parallel",
+        "grid-stride-loop",
+        "chaos-theory",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "5fa7552352f1b8e5a9f5e96e2876e7e4676b30c8776010fe0c1dd928fddd1352",
+      "adapted_test_digest": "f76a47f8ae7b2960c0bd3d7fd0992bf8a51b08643872c82ab611f143c67de2c0",
+      "build_command": "nvcc -std=c++17 -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/96",
+      "family": "memory_layout",
+      "split": "heldout",
+      "tags": [
+        "kernel-launch",
+        "managed-memory",
+        "3d-indexing",
+        "reduction",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "d7b303221e6223def961dbed3b0cb739de89a8d0c837a65ffcf0a6a96d5dd4ba",
+      "adapted_test_digest": "b67fcb3af375166e0a6827df8ccede8d4d30c7f88788361685544548ba8ed736",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/17",
+      "family": "reductions",
+      "split": "development",
+      "tags": [
+        "reduction",
+        "shared-memory",
+        "parallel-algorithms",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.0",
+      "source_digest": "70bce4f0b32d606580412acd4184bbb35c27584728a45cd9994d74b238580611",
+      "adapted_test_digest": "fd66fddebb749aa04c7896956d7924a6a4a4e02ee2cc17b504d0a1cdb2389d67",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/18",
+      "family": "reductions",
+      "split": "development",
+      "tags": [
+        "kernel-launch",
+        "matrix-operations",
+        "row-reduction",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.0",
+      "source_digest": "064a90341780112cadfa5b1c656e4d48053a173a77ef59932997e38077ab5a47",
+      "adapted_test_digest": "24c6b8d38544a6ce64914a05bfb182d823c6a801c3cdfb02b39b504a95b08ae2",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/90",
+      "family": "reductions",
+      "split": "development",
+      "tags": [
+        "kernel-launch",
+        "shared-memory",
+        "reduction",
+        "dot-product",
+        "atomic-operations",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "281021d3923b8e1e55a16611406ea319fa0c41fb4d74f4f424b319a4ac6ce033",
+      "adapted_test_digest": "38a7bfbe145ed4437dcb717d3a787140a32791186814468ce0272d1d040738b6",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/92",
+      "family": "reductions",
+      "split": "heldout",
+      "tags": [
+        "kernel",
+        "reduction",
+        "warp-shuffle",
+        "atomics",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "5cef2723e5297425948d601afbcfcbb9e595acadeaa8f4310e37c9c566f8fb02",
+      "adapted_test_digest": "e49d69150ec3418574a8aa7cd8e929b0c2eb7f9e495a43b7128d993986ed11c5",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/99",
+      "family": "reductions",
+      "split": "heldout",
+      "tags": [
+        "shared-memory",
+        "reduction",
+        "kernel",
+        "vector-operations",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "9fd055988ab4107b1f22c87118ecdbea103fa33c8361ccbb555d0a4305a09a9c",
+      "adapted_test_digest": "fcd0b984a305fbd729ab3e2072d372b50ca5f7c93c5aa6ead980627864315cfc",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/14",
+      "family": "tiled_numerics",
+      "split": "development",
+      "tags": [
+        "shared-memory",
+        "matrix-multiplication",
+        "tiled-computation",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.0",
+      "source_digest": "ccc2ad19d180f306994070220006b708c60891644dc4002381fdc254d9b21c89",
+      "adapted_test_digest": "9826a230c539b3372329a734c8403df319cf6e9f579f1d8e90d6c4fd7f79ea8d",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/168",
+      "family": "tiled_numerics",
+      "split": "development",
+      "tags": [
+        "kernel",
+        "matrix-multiplication",
+        "shared-memory",
+        "memory-coalescing",
+        "bank-conflicts",
+        "optimization"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "57100545fa331f24097054c1f138189a5658295b5a26021b84c7090f3da01b1c",
+      "adapted_test_digest": "72b9e5a82ca31a55fac2e41f246b6b2a5b97287e493befde1f7eb080ab112667",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/106",
+      "family": "tiled_numerics",
+      "split": "development",
+      "tags": [
+        "kernel",
+        "matrix-operations",
+        "kronecker-product",
+        "2d-indexing"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "1d89cb2a231f8704005452c84a1502490cc8c249d9d3718ba0de6e581142e65d",
+      "adapted_test_digest": "7d2fe242a8525af2042a41e2a3cc983ef403e0fc1595371bb20d6f9ade035050",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/22",
+      "family": "tiled_numerics",
+      "split": "heldout",
+      "tags": [
+        "shared-memory",
+        "matrix-transpose",
+        "kernel-optimization",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.0",
+      "source_digest": "69e5da5861a961a970a17f4dee6cc58d64710874132b610ae96cf180ae327239",
+      "adapted_test_digest": "b30aaaf8d339181aee3a36134a9f7c2807bab4dba5843ecf54b5fe61b6603786",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/126",
+      "family": "tiled_numerics",
+      "split": "heldout",
+      "tags": [
+        "sparse-matrix",
+        "spmv",
+        "shared-memory",
+        "warp-primitives",
+        "occupancy",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "7fe045e48232138c16ac90e39af7b617aa2538f5b5e4d02e018ad082c75dbe28",
+      "adapted_test_digest": "ac36ab3dbe0f7c0380dbc758fba79778153e058d134fcf26281ecc6dd1b10b26",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/20",
+      "family": "stencils",
+      "split": "development",
+      "tags": [
+        "stencil",
+        "shared-memory",
+        "optimization",
+        "kernel",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.0",
+      "source_digest": "dcca7ddb9a5dbd1f04f076fabc8dabbbf6678b195954f2908fb4c0d8ae2e4ec9",
+      "adapted_test_digest": "e700e4a287c389039ac93db74272ede2ed67b96534628089caf6872b6a8770ff",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/97",
+      "family": "stencils",
+      "split": "development",
+      "tags": [
+        "image-processing",
+        "convolution",
+        "kernel-launch",
+        "2d-grid",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "679e81ce789a73b322f81f2c8fc102a8d6c5bbac2c14bfac136a470aa166441e",
+      "adapted_test_digest": "ff26e7070ade638c059715cb7cd9fb94f7fccf7dda20651585d94ea725790d6d",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/98",
+      "family": "stencils",
+      "split": "development",
+      "tags": [
+        "convolution",
+        "signal-processing",
+        "boundary-handling",
+        "kernel-launch",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "d2d5fe2c9069727b44d7fc1d6efec62a9029ebb754aa9c3f983aabd9f858cc60",
+      "adapted_test_digest": "9c0eef75d451bd0a06b85bc1aafe0cbc56f8d7aadff8ad62dd6e3e09e0131ff2",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/114",
+      "family": "stencils",
+      "split": "heldout",
+      "tags": [
+        "shared-memory",
+        "image-processing",
+        "kernel-programming"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "f449ac1ffe7e121cd0ad4a57d20f0107a2bc02aa294e93f7ff5380849f2dec97",
+      "adapted_test_digest": "5671ca655a61694866eab6cfaf6e5403453b81910d35cc8787ca83859bb0fa01",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/130",
+      "family": "stencils",
+      "split": "heldout",
+      "tags": [
+        "image-processing",
+        "bilateral-filter",
+        "edge-preserving",
+        "grid-stride-loops",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "ff0f199fa0e75c497fd3028dde8a5571e4ad05aeb8452efa92981262571e553d",
+      "adapted_test_digest": "3a2657a156f6397146bc7e3b348efda7b580d823c034a236e274775cf25a50a3",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    }
+  ]
+}

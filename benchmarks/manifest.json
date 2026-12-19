@@ -1,0 +1,396 @@
+{
+  "schema_version": 2,
+  "version": "v2",
+  "name": "RECURSOR-20 v2 (ComputeEval-derived)",
+  "upstream_commit": "a7010c15104402ea085e66baf845c60cd0f9991e",
+  "upstream_archive_sha256": "f5c656daffea59c7212ddda7fb2204edee9f2aa06316d58dac8597381b9c3ee8",
+  "hardware_target": {
+    "gpu": "NVIDIA Tesla T4",
+    "accelerator": "NvidiaTeslaT4",
+    "compute_capability": "7.5",
+    "sm": "7.5",
+    "cuda_toolkit": "13.0"
+  },
+  "smoke_task_id": "CUDA/102",
+  "difficulty_summary": {
+    "total": {
+      "hard": 12,
+      "medium": 8
+    },
+    "development": {
+      "hard": 8,
+      "medium": 4
+    },
+    "heldout": {
+      "hard": 4,
+      "medium": 4
+    }
+  },
+  "timing_policy": "30 CUDA-event samples per benchmark iteration on its launch stream; existing warmup retained; benchmark region includes any original per-iteration reset/copy operations.",
+  "tasks": [
+    {
+      "task_id": "CUDA/185",
+      "title": "Bank-conflict-aware logarithm lookup",
+      "family": "memory_layout",
+      "split": "development",
+      "difficulty": "hard",
+      "tags": [
+        "shared-memory",
+        "bank-conflicts",
+        "lookup-table",
+        "coalesced-access",
+        "bit-manipulation",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "1297f736f9b7cb1ea588616fb2116a91f6f47fd4b7d5b195afcf87fa262d2af9",
+      "adapted_test_digest": "43390b60e371ea145e736e68d0f56f187bcdaf57681a0164d99d641dc9cb1057",
+      "build_command": "nvcc -I include -o test.out solution.cu test/test_main.cu"
+    },
+    {
+      "task_id": "CUDA/207",
+      "title": "Vectorized bitwise element computation",
+      "family": "memory_layout",
+      "split": "development",
+      "difficulty": "hard",
+      "tags": [
+        "kernel",
+        "bitwise-operations",
+        "vectorized-memory",
+        "thread-coarsening",
+        "grid-stride-loop",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.3",
+      "source_digest": "4c6058b3859ec65aaeabeb7815e29fa6d09d3a004a1e2cbe43771a8f83bcda72",
+      "adapted_test_digest": "929fb8f1db76c711a947e38e3911419dce67c7ddc1d828d86c70197f7300236f",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu --expt-relaxed-constexpr"
+    },
+    {
+      "task_id": "CUDA/115",
+      "title": "Coalesced odd/even separation",
+      "family": "memory_layout",
+      "split": "development",
+      "difficulty": "medium",
+      "tags": [
+        "shared-memory",
+        "kernel",
+        "memory-coalescing",
+        "warp-divergence"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "5fdd23a0744738d700dae771900a75774bf529cf0f168c021133717cbc26785b",
+      "adapted_test_digest": "b35c7480ff4aea904552872cb95be113263fc947b9c6cc1b404fd3bd417c3491",
+      "build_command": "nvcc -std=c++17 -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/172",
+      "title": "Occupancy-aware pairwise distances",
+      "family": "memory_layout",
+      "split": "heldout",
+      "difficulty": "hard",
+      "tags": [
+        "kernel-optimization",
+        "distance-computation",
+        "occupancy",
+        "register-pressure",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.3",
+      "source_digest": "c384c7258782a98f531bd2897297af5a13d052aedbc28a6553fe3556df999090",
+      "adapted_test_digest": "c40d066c6949b7a55a7b9a2bc35ddef6fe2be39b41e10b848b50c039c6b461a2",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/22",
+      "title": "Tiled matrix transpose",
+      "family": "memory_layout",
+      "split": "heldout",
+      "difficulty": "medium",
+      "tags": [
+        "shared-memory",
+        "matrix-transpose",
+        "kernel-optimization",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.0",
+      "source_digest": "69e5da5861a961a970a17f4dee6cc58d64710874132b610ae96cf180ae327239",
+      "adapted_test_digest": "b30aaaf8d339181aee3a36134a9f7c2807bab4dba5843ecf54b5fe61b6603786",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/134",
+      "title": "Warp-level moving-energy reduction",
+      "family": "reductions",
+      "split": "development",
+      "difficulty": "hard",
+      "tags": [
+        "warp-shuffle",
+        "atomics",
+        "reduction",
+        "shared-memory",
+        "signal-processing",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "5951b2a075d17a54eaeae5f6d90a729b5e60d12c5cbb09bce049d6a79cf4e5ae",
+      "adapted_test_digest": "e7b742d57bcf1c312c27c21f43bfe9e4f90bb52755130de713204a7864716c13",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/189",
+      "title": "Cooperative parallel prefix sum",
+      "family": "reductions",
+      "split": "development",
+      "difficulty": "hard",
+      "tags": [
+        "prefix-sum",
+        "warp-shuffle",
+        "cooperative-groups",
+        "scan",
+        "parallel-algorithms",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "abc865c577e8f15d6ffadb34a80395228924b3caf263db7301b6672492715639",
+      "adapted_test_digest": "77eda3834076a9e97d859d5b0f9e6c099a9a0dc6765372481269848958c21fe9",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu  -ldl"
+    },
+    {
+      "task_id": "CUDA/90",
+      "title": "Shared-memory dot product",
+      "family": "reductions",
+      "split": "development",
+      "difficulty": "medium",
+      "tags": [
+        "kernel-launch",
+        "shared-memory",
+        "reduction",
+        "dot-product",
+        "atomic-operations",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "281021d3923b8e1e55a16611406ea319fa0c41fb4d74f4f424b319a4ac6ce033",
+      "adapted_test_digest": "38a7bfbe145ed4437dcb717d3a787140a32791186814468ce0272d1d040738b6",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/136",
+      "title": "Grid-stride maximum reduction",
+      "family": "reductions",
+      "split": "heldout",
+      "difficulty": "hard",
+      "tags": [
+        "parallel-reduction",
+        "warp-shuffle",
+        "shared-memory",
+        "atomics",
+        "grid-stride-loop",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "c06a21dcbad9922d5edf27b64a212be8338177a63f6a39d6fafadb3f87524f86",
+      "adapted_test_digest": "de269da02b38047deaef226a26f447fb43d2f27607570c446a234a503758a444",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/99",
+      "title": "Hierarchical L2 norm",
+      "family": "reductions",
+      "split": "heldout",
+      "difficulty": "medium",
+      "tags": [
+        "shared-memory",
+        "reduction",
+        "kernel",
+        "vector-operations",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "9fd055988ab4107b1f22c87118ecdbea103fa33c8361ccbb555d0a4305a09a9c",
+      "adapted_test_digest": "fcd0b984a305fbd729ab3e2072d372b50ca5f7c93c5aa6ead980627864315cfc",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/168",
+      "title": "Batched 32x32 matrix multiplication",
+      "family": "tiled_numerics",
+      "split": "development",
+      "difficulty": "hard",
+      "tags": [
+        "kernel",
+        "matrix-multiplication",
+        "shared-memory",
+        "memory-coalescing",
+        "bank-conflicts",
+        "optimization"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "57100545fa331f24097054c1f138189a5658295b5a26021b84c7090f3da01b1c",
+      "adapted_test_digest": "72b9e5a82ca31a55fac2e41f246b6b2a5b97287e493befde1f7eb080ab112667",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/120",
+      "title": "Smith-Waterman sequence alignment",
+      "family": "tiled_numerics",
+      "split": "development",
+      "difficulty": "hard",
+      "tags": [
+        "dynamic-programming",
+        "cooperative-groups",
+        "smith-waterman",
+        "bioinformatics",
+        "grid-sync"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "c69a23f226d71e1933f69bce0673b9a6a83c560c6eb91886080e6e092116439a",
+      "adapted_test_digest": "4bbb0592e0a170823e9b812d1dbe2f98ab1e5bcdc7b9ede967eb75005e43562a",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/14",
+      "title": "Shared-memory matrix multiplication",
+      "family": "tiled_numerics",
+      "split": "development",
+      "difficulty": "medium",
+      "tags": [
+        "shared-memory",
+        "matrix-multiplication",
+        "tiled-computation",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.0",
+      "source_digest": "ccc2ad19d180f306994070220006b708c60891644dc4002381fdc254d9b21c89",
+      "adapted_test_digest": "9826a230c539b3372329a734c8403df319cf6e9f579f1d8e90d6c4fd7f79ea8d",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/126",
+      "title": "Sparse CSR matrix-vector multiplication",
+      "family": "tiled_numerics",
+      "split": "heldout",
+      "difficulty": "hard",
+      "tags": [
+        "sparse-matrix",
+        "spmv",
+        "shared-memory",
+        "warp-primitives",
+        "occupancy",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "7fe045e48232138c16ac90e39af7b617aa2538f5b5e4d02e018ad082c75dbe28",
+      "adapted_test_digest": "ac36ab3dbe0f7c0380dbc758fba79778153e058d134fcf26281ecc6dd1b10b26",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/106",
+      "title": "Kronecker matrix product",
+      "family": "tiled_numerics",
+      "split": "heldout",
+      "difficulty": "medium",
+      "tags": [
+        "kernel",
+        "matrix-operations",
+        "kronecker-product",
+        "2d-indexing"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "1d89cb2a231f8704005452c84a1502490cc8c249d9d3718ba0de6e581142e65d",
+      "adapted_test_digest": "7d2fe242a8525af2042a41e2a3cc983ef403e0fc1595371bb20d6f9ade035050",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/121",
+      "title": "Red-black Gauss-Seidel Poisson solver",
+      "family": "stencils",
+      "split": "development",
+      "difficulty": "hard",
+      "tags": [
+        "pde",
+        "gauss-seidel",
+        "cooperative-groups",
+        "iterative-solver",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "d68c4d9dfcadc09bccb95e573bc03e17ec7ce5cd213063fd6c254e39db1fc667",
+      "adapted_test_digest": "032e9870a2398fb7cd34fc89d54621d467ca8f6f8d9480d2536187d97fafb713",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/231",
+      "title": "201-tap Gaussian convolution",
+      "family": "stencils",
+      "split": "development",
+      "difficulty": "hard",
+      "tags": [
+        "shared-memory",
+        "convolution",
+        "tiling",
+        "halo",
+        "grid-stride-loop",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.3",
+      "source_digest": "8c3d537423c54bf230ed6e7d61215961b7c0c4e19e2b2f239bb6245507b3819b",
+      "adapted_test_digest": "6cfb7773b607458c10df06903f4b9b19773baf9a4a41d7a36df3416364d390b3",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/20",
+      "title": "One-dimensional stencil",
+      "family": "stencils",
+      "split": "development",
+      "difficulty": "medium",
+      "tags": [
+        "stencil",
+        "shared-memory",
+        "optimization",
+        "kernel",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.0",
+      "source_digest": "dcca7ddb9a5dbd1f04f076fabc8dabbbf6678b195954f2908fb4c0d8ae2e4ec9",
+      "adapted_test_digest": "e700e4a287c389039ac93db74272ede2ed67b96534628089caf6872b6a8770ff",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/124",
+      "title": "Two-dimensional wave propagation",
+      "family": "stencils",
+      "split": "heldout",
+      "difficulty": "hard",
+      "tags": [
+        "cooperative-groups",
+        "finite-difference",
+        "wave-propagation",
+        "grid-sync",
+        "boundary-conditions",
+        "perf-sensitive"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "f45056930f6646384f220d1356e0c8402c2db55fbd699c986c3d05939ddb4c6f",
+      "adapted_test_digest": "60d033eae57c45b8a0a5baa3317746f56442abd96dba5230b9255b382323a402",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    },
+    {
+      "task_id": "CUDA/114",
+      "title": "Shared-memory bilinear interpolation",
+      "family": "stencils",
+      "split": "heldout",
+      "difficulty": "medium",
+      "tags": [
+        "shared-memory",
+        "image-processing",
+        "kernel-programming"
+      ],
+      "min_cuda_toolkit": "12.2",
+      "source_digest": "f449ac1ffe7e121cd0ad4a57d20f0107a2bc02aa294e93f7ff5380849f2dec97",
+      "adapted_test_digest": "5671ca655a61694866eab6cfaf6e5403453b81910d35cc8787ca83859bb0fa01",
+      "build_command": "nvcc -I include -o test.out solution.cu test/*.cu"
+    }
+  ]
+}
