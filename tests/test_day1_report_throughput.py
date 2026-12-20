@@ -24,7 +24,14 @@ def _make_samples(median_ms: float, count: int = 30) -> list[float]:
 
 
 def _copy_if_exists(src_root: Path, dst_root: Path, rel_path: str) -> None:
-    src = src_root / rel_path
+    recorded = {
+        "runs/generated.json": "generated.json",
+        "runs/probe/output/probe.json": "probe.json",
+        "runs/validation/output/result.json": "validation.json",
+        "runs/hard-validation/batch.json": "hard_batch.json",
+        "runs/day1-status.json": "status.json",
+    }
+    src = src_root / "tests/fixtures/qualification" / recorded[rel_path] if rel_path in recorded else src_root / rel_path
     if src.is_file():
         dst = dst_root / rel_path
         dst.parent.mkdir(parents=True, exist_ok=True)

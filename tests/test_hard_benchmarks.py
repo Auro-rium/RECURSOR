@@ -40,7 +40,7 @@ V1_SMOKE_ADAPTED_DIGEST = "896c0db1b289cbde8d6548e8ff33b3a564ab858aef6d41d11a464
 
 
 def _seed_temp_upstream(tmp_root: Path) -> None:
-    src_archive = REPO_ROOT / "runs" / "upstream" / benchmarks.ARCHIVE
+    src_archive = benchmarks.archive_path(REPO_ROOT)
     dst_archive = tmp_root / "runs" / "upstream" / benchmarks.ARCHIVE
     dst_archive.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src_archive, dst_archive)

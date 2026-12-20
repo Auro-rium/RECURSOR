@@ -1,0 +1,12 @@
+{
+  "probe": "complete",
+  "validation": "complete",
+  "haiku-smoke": "complete",
+  "probe_recorded": true,
+  "haiku_submitted": true,
+  "validation_recorded": true,
+  "hard-validation": "complete",
+  "hard_validation_submitted": true,
+  "haiku-smoke_recorded": true,
+  "hard-validation_recorded": true
+}

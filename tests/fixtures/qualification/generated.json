@@ -1,0 +1,18 @@
+{
+  "source": "#include \"k_backgroundSubtraction.h\"\n\n// Computes output[i] = currentImage[i] - backgroundImage[i] for i in [0, width).\n// A grid-stride loop covers any width with any launch configuration, and the\n// bounds check keeps threads past the end of the arrays idle.\n__global__ void k_backgroundSubtraction(float* currentImage, float* backgroundImage, float* output, int width) {\n    int idx = blockIdx.x * blockDim.x + threadIdx.x;\n    int stride = blockDim.x * gridDim.x;\n\n    for (int i = idx; i < width; i += stride) {\n        output[i] = currentImage[i] - backgroundImage[i];\n    }\n}",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "usage": {
+    "input_tokens": 4,
+    "output_tokens": 519,
+    "total_tokens": 523,
+    "context_usage": {
+      "used_tokens": 1047,
+      "context_limit": 1000000,
+      "percent": 0.1,
+      "summary_tokens": 0,
+      "model": "claude-haiku-5-5"
+    }
+  },
+  "elapsed_seconds": 4.747023406001972
+}

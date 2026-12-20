@@ -1,4 +1,4 @@
-"""RECURSOR Day 1 CUDA kernel benchmark, inference, and Kaggle evaluation package."""
+"""RECURSOR CUDA kernel engineering and evaluation package."""
 
 from __future__ import annotations
 

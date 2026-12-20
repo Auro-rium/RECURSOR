@@ -1,0 +1,45 @@
+{
+  "batch_id": "day1-hard-validation",
+  "cases": [
+    {
+      "case_id": "reference-185",
+      "task_id": "CUDA/185"
+    },
+    {
+      "case_id": "reference-207",
+      "task_id": "CUDA/207"
+    },
+    {
+      "case_id": "reference-172",
+      "task_id": "CUDA/172"
+    },
+    {
+      "case_id": "reference-134",
+      "task_id": "CUDA/134"
+    },
+    {
+      "case_id": "reference-189",
+      "task_id": "CUDA/189"
+    },
+    {
+      "case_id": "reference-136",
+      "task_id": "CUDA/136"
+    },
+    {
+      "case_id": "reference-120",
+      "task_id": "CUDA/120"
+    },
+    {
+      "case_id": "reference-121",
+      "task_id": "CUDA/121"
+    },
+    {
+      "case_id": "reference-231",
+      "task_id": "CUDA/231"
+    },
+    {
+      "case_id": "reference-124",
+      "task_id": "CUDA/124"
+    }
+  ]
+}

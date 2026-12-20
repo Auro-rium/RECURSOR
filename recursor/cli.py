@@ -1,4 +1,4 @@
-"""Command-line interface for RECURSOR Day 1 workflows."""
+"""Command-line interface for RECURSOR experiments and observability."""
 
 from __future__ import annotations
 
@@ -102,7 +102,11 @@ def _load_local_env(root: Path) -> None:
 def _resolve_paths(args: argparse.Namespace) -> tuple[Path, Path, Path, float]:
     root = Path(getattr(args, "root", None) or benchmarks.ROOT).resolve()
     db_raw = getattr(args, "db", None) or os.environ.get("RECURSOR_DB")
-    db_path = Path(db_raw).resolve() if db_raw else (root / "runs" / "recursor.db")
+    default_db = root / "runs" / "recursor.sqlite"
+    legacy_db = root / "runs" / "recursor.db"
+    if not default_db.exists() and legacy_db.is_file():
+        default_db = legacy_db
+    db_path = Path(db_raw).resolve() if db_raw else default_db
     runs_raw = getattr(args, "runs_dir", None)
     runs_dir = Path(runs_raw).resolve() if runs_raw else db_path.parent
     budget_raw = getattr(args, "budget_limit", None)
@@ -388,7 +392,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 "kaggle_credentials_present": kaggle_credentials_present,
                 "kaggle_cli_available": kaggle_cli_available,
                 "manifest_present": manifest_path.is_file(),
-                "upstream_archive_present": archive_file.is_file(),
+                "upstream_archive_present": archive_file.is_file() or (root / "benchmarks/upstream" / benchmarks.ARCHIVE).is_file(),
                 "db_path": str(db_path),
                 "db_exists": db_path.is_file(),
             },
@@ -532,8 +536,12 @@ def _obtain_smoke_source(
         "inference_started",
         {"task_id": task_id, "provider": provider, "model": model},
     )
-    client = BackboardClient(api_key=api_key, provider=provider, model=model, timeout=bb_timeout)
-    gen_result = client.generate(prompt)
+    from recursor.observability.ledger import UsageLedger, inference_context
+
+    client = BackboardClient(api_key=api_key, provider=provider, model=model, timeout=bb_timeout,
+                             telemetry=UsageLedger(store.path))
+    with inference_context(run_id=run_id, stage="smoke", task_id=task_id):
+        gen_result = client.generate(prompt)
     source = gen_result["source"]
 
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -1060,6 +1068,29 @@ def _cmd_report(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _cmd_usage(args: argparse.Namespace) -> int:
+    from recursor.observability.ledger import UsageLedger
+    from recursor.observability.reporting import render_report
+
+    root, db_path, runs_dir, _ = _resolve_paths(args)
+    ledger = UsageLedger(db_path)
+    imported = ledger.import_history(root)
+    billing = None
+    if args.sync_billing:
+        key, _, _, _ = _require_backboard_config()
+        billing = ledger.sync_billing(key)
+    rows = ledger.rows()
+    if args.run_id:
+        rows = [row for row in rows if row["run_id"] == args.run_id]
+    summary = render_report(rows, root / "artifacts/usage-report.html")
+    runs_dir.mkdir(parents=True, exist_ok=True)
+    summary_path = runs_dir / "usage-summary.json"
+    summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    _emit_json({"ok": True, "imported": imported, "billing": billing, "total_calls": summary["total_calls"],
+                "overall": summary["overall"], "report_path": summary["report_path"], "summary_path": str(summary_path)})
+    return EXIT_OK
+
+
 def _build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--db", default=argparse.SUPPRESS, help="Path to SQLite Store database")
@@ -1074,7 +1105,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     parser = argparse.ArgumentParser(
         prog="recursor",
-        description="RECURSOR Day 1 CUDA benchmark, Backboard inference, and Kaggle GPU CLI.",
+        description="RECURSOR CUDA kernel engineering, GPU evaluation, and usage accounting.",
         parents=[common],
     )
     subparsers = parser.add_subparsers(dest="group", required=True)
@@ -1126,6 +1157,14 @@ def _build_parser() -> argparse.ArgumentParser:
     p_val.add_argument("--poll-seconds", type=float, default=15.0)
     p_val.set_defaults(func=_cmd_run_validate)
 
+    from recursor.arena.baseline import run_baseline
+    p_baseline = run_sub.add_parser("baseline", parents=[common], help="Run or resume the fixed-model 36-candidate Day 2 arena")
+    p_baseline.add_argument("--phase", choices=("all", "generate", "gpu", "report"), default="all")
+    p_baseline.add_argument("--parallel", type=int, choices=(1, 2, 3), default=3)
+    p_baseline.add_argument("--poll-seconds", type=float, default=30.0)
+    p_baseline.add_argument("--once", action="store_true", help="Submit or poll GPU batches once, then exit")
+    p_baseline.set_defaults(func=run_baseline)
+
     p_resume = subparsers.add_parser("resume", parents=[common], help="Resume an existing Kaggle job via status/output only")
     p_resume.add_argument("--run-id", default=None)
     p_resume.add_argument("--batch-id", default=None)
@@ -1138,6 +1177,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p_report = subparsers.add_parser("report", parents=[common], help="Report recorded runs and GPU budget")
     p_report.add_argument("--run-id", default=None)
     p_report.set_defaults(func=_cmd_report)
+
+    p_usage = subparsers.add_parser("usage", parents=[common], help="Categorized inference usage and cost ledger")
+    p_usage.add_argument("--sync-billing", action="store_true", help="Reconcile read-only Backboard billing events")
+    p_usage.add_argument("--run-id", default=None, help="Filter exported report to a single run")
+    p_usage.set_defaults(func=_cmd_usage)
 
     return parser
 

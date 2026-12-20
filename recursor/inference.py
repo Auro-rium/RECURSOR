@@ -221,6 +221,11 @@ def _extract_usage(data: dict[str, Any]) -> dict[str, Any]:
         "total_tokens",
         "prompt_tokens",
         "completion_tokens",
+        "cached_input_tokens",
+        "cache_write_input_tokens",
+        "reasoning_tokens",
+        "thinking_tokens",
+        "cost_usd",
     ):
         value = data.get(key)
         if value is not None:
@@ -266,6 +271,7 @@ class BackboardClient:
         timeout: float = 120.0,
         *,
         endpoint: str = BACKBOARD_MESSAGES_URL,
+        telemetry=None,
     ) -> None:
         if not isinstance(api_key, str) or not api_key.strip():
             raise ValueError("api_key must be a non-empty string")
@@ -286,6 +292,7 @@ class BackboardClient:
         self.model = model.strip()
         self.timeout = timeout_float
         self._endpoint = endpoint.strip()
+        self.telemetry = telemetry
 
     def __repr__(self) -> str:
         return (
@@ -297,6 +304,22 @@ class BackboardClient:
         """Generate candidate CUDA source code in a fresh Backboard thread."""
         if not isinstance(prompt, str) or not prompt.strip():
             raise ValueError("prompt must be a non-empty string")
+
+        observation: dict[str, Any] = {}
+        started = time.monotonic()
+        request_id = self.telemetry.start(self.provider, self.model, prompt) if self.telemetry else None
+        try:
+            result = self._generate(prompt, observation)
+        except BaseException as exc:
+            if request_id:
+                self.telemetry.finish(request_id, "error", observation,
+                                      elapsed_seconds=time.monotonic() - started, error_type=type(exc).__name__)
+            raise
+        if request_id:
+            self.telemetry.finish(request_id, "completed", result, elapsed_seconds=time.monotonic() - started)
+        return result
+
+    def _generate(self, prompt: str, observation: dict[str, Any]) -> dict[str, Any]:
 
         payload = {
             "content": prompt,
@@ -349,6 +372,15 @@ class BackboardClient:
                 f"Expected JSON object from Backboard API, got {type(data).__name__}"
             )
 
+        # Preserve provider usage even if output validation later rejects this response.
+        observation.update({
+            "provider": _optional_nonempty_str(data.get("model_provider")) or _optional_nonempty_str(data.get("provider")) or self.provider,
+            "model": _optional_nonempty_str(data.get("model_name")) or _optional_nonempty_str(data.get("model")) or self.model,
+            "message_id": _optional_nonempty_str(data.get("message_id")),
+            "thread_id": _optional_nonempty_str(data.get("thread_id")),
+            "usage": _extract_usage(data),
+        })
+
         status = data.get("status")
         if not isinstance(status, str) or status.strip().upper() != "COMPLETED":
             error_detail = data.get("error") or data.get("detail") or data.get("message")
@@ -366,19 +398,8 @@ class BackboardClient:
             raise BackboardError("Backboard response missing non-empty content")
 
         source = _extract_code_source(content)
-        provider = _optional_nonempty_str(data.get("model_provider")) or _optional_nonempty_str(
-            data.get("provider")
-        ) or self.provider
-        model = _optional_nonempty_str(data.get("model_name")) or _optional_nonempty_str(
-            data.get("model")
-        ) or self.model
-
         return {
             "source": source,
-            "provider": provider,
-            "model": model,
-            "message_id": _optional_nonempty_str(data.get("message_id")),
-            "thread_id": _optional_nonempty_str(data.get("thread_id")),
-            "usage": _extract_usage(data),
+            **observation,
             "elapsed_seconds": elapsed_seconds,
         }

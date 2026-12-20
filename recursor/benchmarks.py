@@ -64,6 +64,9 @@ _RANGE_POP_RE = re.compile(r"nvtxRangePop\s*\(\s*\)\s*;")
 
 def archive_path(root: Path = ROOT) -> Path:
     path = root / "runs/upstream" / ARCHIVE
+    bundled = root / "benchmarks/upstream" / ARCHIVE
+    if not path.exists() and bundled.is_file():
+        path = bundled
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         with urllib.request.urlopen(URL, timeout=60) as response:
