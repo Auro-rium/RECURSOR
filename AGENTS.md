@@ -4,6 +4,10 @@ Canonical private plan: `RECURSOR-Plan.html`. Keep the roadmap local and exclude
 
 Day 1 and Day 2 are kept strictly separate (separate run IDs, manifests/checkpoints, GPU budget allocations, and HTML reports), while usage observability indexes both cleanly by `run_id`, `stage`, and `generation`.
 
+## Subagent Policy
+
+- Spawn subagents using **Gemini Helium (Medium)** (`Model: "Gemini Helium (Medium)"`) by default for parallel reading, research, implementation, and verification tasks unless the user explicitly requests a different model or effort level.
+
 ## Intended Package Layout
 
 - **Root (`recursor/`)**:

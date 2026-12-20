@@ -1091,6 +1091,105 @@ def _cmd_usage(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _resolve_skills_dir(args: argparse.Namespace) -> Path:
+    _, _, runs_dir, _ = _resolve_paths(args)
+    raw = getattr(args, "skills_dir", None)
+    return Path(raw).resolve() if raw else runs_dir / "day3" / "skills"
+
+
+def _cmd_evolve(args: argparse.Namespace) -> int:
+    from recursor.evolution.orchestrator import run_evolve
+
+    return run_evolve(args)
+
+
+def _cmd_skills_list(args: argparse.Namespace) -> int:
+    from recursor.evolution.skills import SkillRegistry
+
+    skills_dir = _resolve_skills_dir(args)
+    registry = SkillRegistry(skills_dir)
+    items = registry.list_skills(status=args.status, tag=args.tag, family=args.family)
+    summaries = []
+    for item in items:
+        s = item.to_dict() if hasattr(item, "to_dict") else dict(item)
+        summaries.append(
+            {
+                "skill_id": s.get("skill_id"),
+                "title": s.get("title"),
+                "version": s.get("version"),
+                "status": s.get("status"),
+                "parent_id": s.get("parent_id"),
+                "family": s.get("family"),
+                "tags": s.get("tags"),
+                "origin_task_id": s.get("origin_task_id"),
+                "target_transfer_task_id": s.get("target_transfer_task_id"),
+                "content_sha256": s.get("content_sha256"),
+                "validation": s.get("validation"),
+            }
+        )
+    _emit_json(
+        {
+            "ok": True,
+            "command": "skills list",
+            "skills_dir": str(skills_dir),
+            "count": len(summaries),
+            "skills": summaries,
+        }
+    )
+    return EXIT_OK
+
+
+def _cmd_skills_show(args: argparse.Namespace) -> int:
+    from recursor.evolution.skills import SkillRegistry
+
+    skills_dir = _resolve_skills_dir(args)
+    registry = SkillRegistry(skills_dir)
+    try:
+        item = registry.get(args.skill_id)
+    except KeyError:
+        raise CLIError(
+            f"Skill not found: {args.skill_id}",
+            exit_code=EXIT_ERROR,
+            error_type="NotFoundError",
+        ) from None
+    skill = item.to_dict() if hasattr(item, "to_dict") else dict(item)
+    markdown_path = str(Path(skills_dir) / f"{skill['skill_id']}.md")
+    _emit_json(
+        {
+            "ok": True,
+            "command": "skills show",
+            "skills_dir": str(skills_dir),
+            "skill_id": args.skill_id,
+            "markdown_path": markdown_path,
+            "skill": skill,
+        }
+    )
+    return EXIT_OK
+
+
+def _cmd_skills_dna(args: argparse.Namespace) -> int:
+    from recursor.evolution.skills import SkillRegistry
+
+    skills_dir = _resolve_skills_dir(args)
+    registry = SkillRegistry(skills_dir)
+    dna = registry.export_dna()
+    output_path: Path | None = None
+    if args.output:
+        output_path = Path(args.output).resolve()
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(json.dumps(dna, indent=2) + "\n", encoding="utf-8")
+    payload: dict[str, Any] = {
+        "ok": True,
+        "command": "skills dna",
+        "skills_dir": str(skills_dir),
+        **dna,
+    }
+    if output_path is not None:
+        payload["output_path"] = str(output_path)
+    _emit_json(payload)
+    return EXIT_OK
+
+
 def _build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--db", default=argparse.SUPPRESS, help="Path to SQLite Store database")
@@ -1182,6 +1281,47 @@ def _build_parser() -> argparse.ArgumentParser:
     p_usage.add_argument("--sync-billing", action="store_true", help="Reconcile read-only Backboard billing events")
     p_usage.add_argument("--run-id", default=None, help="Filter exported report to a single run")
     p_usage.set_defaults(func=_cmd_usage)
+
+    evolve_common = argparse.ArgumentParser(add_help=False)
+    evolve_common.add_argument("--db", default=argparse.SUPPRESS, help="Path to SQLite Store database")
+    evolve_common.add_argument("--runs-dir", default=argparse.SUPPRESS, help="Directory for batch artifacts")
+    evolve_common.add_argument("--root", default=argparse.SUPPRESS, help="Project root directory")
+    p_evolve = subparsers.add_parser(
+        "evolve",
+        parents=[evolve_common],
+        help="Run or resume Day 3 evolutionary skill loop",
+    )
+    p_evolve.add_argument("--run-id", default="day3-evolution")
+    p_evolve.add_argument("--generations", default="1,2", help="Comma-separated generation numbers (e.g. '1,2' or '1,2,3,4,5')")
+    p_evolve.add_argument("--phase", choices=("all", "generate", "gpu", "reflect", "validate", "report"), default="all")
+    p_evolve.add_argument("--parallel", type=int, choices=(1, 2, 3), default=3)
+    p_evolve.add_argument("--poll-seconds", type=float, default=30.0)
+    p_evolve.add_argument("--once", action="store_true", help="Submit or poll GPU batches once, then exit")
+    p_evolve.add_argument("--skills-dir", default=None, help="Skills directory (default <runs_dir>/day3/skills)")
+    p_evolve.add_argument("--budget-limit", type=float, default=12600.0, help="Day 3 GPU budget limit in seconds (default 12600.0 / 3.5h)")
+    p_evolve.add_argument("--sync-billing", action="store_true", help="Reconcile billing after inference stages (accepted alias)")
+    p_evolve.add_argument("--no-sync-billing", action="store_true", help="Skip automatic billing reconciliation after inference stages")
+    p_evolve.set_defaults(func=_cmd_evolve)
+
+    p_skills = subparsers.add_parser("skills", parents=[common], help="Inspect and export evolved skills")
+    skills_sub = p_skills.add_subparsers(dest="skills_cmd", required=True)
+
+    p_skills_list = skills_sub.add_parser("list", parents=[common], help="List skills with optional filters")
+    p_skills_list.add_argument("--skills-dir", default=None, help="Skills directory (default <runs_dir>/day3/skills)")
+    p_skills_list.add_argument("--status", choices=("proposed", "experimental", "validated", "rejected"), default=None)
+    p_skills_list.add_argument("--tag", default=None)
+    p_skills_list.add_argument("--family", default=None)
+    p_skills_list.set_defaults(func=_cmd_skills_list)
+
+    p_skills_show = skills_sub.add_parser("show", parents=[common], help="Show full skill record and Markdown path")
+    p_skills_show.add_argument("skill_id")
+    p_skills_show.add_argument("--skills-dir", default=None, help="Skills directory (default <runs_dir>/day3/skills)")
+    p_skills_show.set_defaults(func=_cmd_skills_show)
+
+    p_skills_dna = skills_sub.add_parser("dna", parents=[common], help="Export Skill DNA lineage graph")
+    p_skills_dna.add_argument("--skills-dir", default=None, help="Skills directory (default <runs_dir>/day3/skills)")
+    p_skills_dna.add_argument("--output", default=None, help="Optional path to write Skill DNA JSON")
+    p_skills_dna.set_defaults(func=_cmd_skills_dna)
 
     return parser
 
