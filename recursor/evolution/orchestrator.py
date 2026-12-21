@@ -39,10 +39,12 @@ from recursor.evolution.snapshots import (
     write_snapshot,
 )
 from recursor.evolution.validation import (
+    DEFAULT_TRANSFER_TASK_COUNT,
     evaluate_transfer,
     measure_noise_pct,
     rank_and_cap_proposals,
     select_transfer_target,
+    select_transfer_targets,
 )
 from recursor.observability.ledger import UsageLedger, inference_context
 from recursor.storage import BudgetExceededError, Store
@@ -403,6 +405,7 @@ def generate_generation_candidates(
     max_workers: int = 3,
     explicit_skills: Sequence[Skill] | None = None,
     instruction_overrides: dict[str, str] | None = None,
+    incumbents: dict[str, dict[str, Any]] | None = None,
     case_prefix: str = "gen",
     stage: str = "evolution_generation",
     emit_event: bool = True,
@@ -446,6 +449,11 @@ def generate_generation_candidates(
                 if isinstance(instruction_overrides, dict)
                 else None
             )
+            inc_summary = (
+                incumbents.get(task_id)
+                if isinstance(incumbents, dict)
+                else None
+            )
             composed = compose_generation_prompt(
                 task_id,
                 strategy,
@@ -453,6 +461,7 @@ def generate_generation_candidates(
                 retrieved_skills=retrieved,
                 feedback_items=feedback_items,
                 instruction_override=override,
+                incumbent_summary=inc_summary,
             )
             prompt = str(composed["prompt"])
             prompt_sha = str(composed.get("prompt_sha256") or sha256_text(prompt))
@@ -1345,6 +1354,48 @@ def _update_incumbents(
     return incumbents, improved, retained
 
 
+def _incumbent_floor_ms(incumbent: dict[str, Any] | None) -> float | None:
+    """Return min(median_ms, best_verified_ms) across main-gen and transfer-validation runs."""
+    if not isinstance(incumbent, dict):
+        return None
+    candidates: list[float] = []
+    for key in ("median_ms", "best_verified_ms"):
+        val = incumbent.get(key)
+        if _is_finite_positive(val):
+            candidates.append(float(val))
+    return min(candidates) if candidates else None
+
+
+def _update_best_verified_ms(
+    day3_dir: Path,
+    task_id: str,
+    *,
+    median_ms: float | None,
+    case_id: str | None = None,
+    source_sha256: str | None = None,
+    generation: int | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Record a transfer-validation winner into best_verified_ms without altering main-gen median_ms."""
+    incumbents = _load_incumbents(day3_dir)
+    if not _is_finite_positive(median_ms):
+        return incumbents
+    tid_s = str(task_id)
+    entry = dict(incumbents.get(tid_s) or {"task_id": tid_s})
+    current_best = entry.get("best_verified_ms")
+    if _is_finite_positive(current_best) and float(median_ms) >= float(current_best):
+        return incumbents
+    entry["best_verified_ms"] = float(median_ms)
+    if case_id:
+        entry["best_verified_case_id"] = str(case_id)
+    if source_sha256:
+        entry["best_verified_source_sha256"] = str(source_sha256)
+    if generation is not None:
+        entry["best_verified_generation"] = int(generation)
+    incumbents[tid_s] = entry
+    _atomic_write_json(day3_dir / "incumbents.json", dict(sorted(incumbents.items())))
+    return incumbents
+
+
 def _load_strategy_overrides(day3_dir: Path) -> dict[str, str]:
     path = day3_dir / "strategy_overrides.json"
     if not path.is_file():
@@ -1607,6 +1658,7 @@ def run_evolve(args: Any) -> int:
                         if client is None:
                             client = _build_client(db_path)
                         strategy_overrides = _load_strategy_overrides(day3_dir)
+                        incumbents = _load_incumbents(day3_dir)
                         attempts = generate_generation_candidates(
                             root,
                             day3_dir,
@@ -1621,6 +1673,7 @@ def run_evolve(args: Any) -> int:
                             audit_results=prior_audit,
                             max_workers=parallel,
                             instruction_overrides=strategy_overrides,
+                            incumbents=incumbents,
                         )
                         source_by_case.update(_update_candidate_sources(day3_dir, attempts))
                         gen_info["generated"] = sum(1 for a in attempts if a.get("status") == "generated")
@@ -1780,12 +1833,17 @@ def run_evolve(args: Any) -> int:
                         ranked, _deferred = rank_and_cap_proposals(proposed_skills, max_count=2)
                         val_outcomes: list[dict[str, Any]] = []
                         for skill in ranked:
-                            target_id = select_transfer_target(
-                                skill,
-                                dev_tasks,
-                                leaderboard_tasks=baseline_tasks_map,
-                            )
-                            if not target_id or target_id not in dev_by_id:
+                            target_ids = [
+                                tid
+                                for tid in select_transfer_targets(
+                                    skill,
+                                    dev_tasks,
+                                    leaderboard_tasks=baseline_tasks_map,
+                                    count=DEFAULT_TRANSFER_TASK_COUNT,
+                                )
+                                if tid and tid in dev_by_id
+                            ]
+                            if not target_ids:
                                 val_dict = {"reason": "no_valid_transfer_target"}
                                 registry.update_status(
                                     skill.skill_id,
@@ -1796,7 +1854,8 @@ def run_evolve(args: Any) -> int:
                                     {
                                         "skill_id": skill.skill_id,
                                         "origin_task_id": skill.origin_task_id,
-                                        "target_task_id": target_id,
+                                        "target_task_id": None,
+                                        "target_task_ids": [],
                                         "decision": "rejected",
                                         "reason": "no_valid_transfer_target",
                                         "validation": val_dict,
@@ -1804,12 +1863,13 @@ def run_evolve(args: Any) -> int:
                                 )
                                 continue
 
-                            # Mark skill experimental for matched transfer validation.
+                            # Mark skill experimental for matched multi-task transfer validation.
+                            primary_target_id = target_ids[0]
                             if skill.status == "proposed":
                                 registry.update_status(
                                     skill.skill_id,
                                     "experimental",
-                                    target_transfer_task_id=target_id,
+                                    target_transfer_task_id=primary_target_id,
                                 )
 
                             if client is None:
@@ -1817,94 +1877,7 @@ def run_evolve(args: Any) -> int:
                             if owner is None:
                                 owner = _resolve_owner()
 
-                            val_dir = gen_dir / "validation" / skill.skill_id
-                            val_attempts = generate_generation_candidates(
-                                root,
-                                day3_dir,
-                                val_dir,
-                                gen,
-                                [dev_by_id[target_id]],
-                                client,
-                                registry,
-                                store,
-                                run_id=run_id,
-                                prior_results=None,
-                                audit_results=None,
-                                max_workers=parallel,
-                                explicit_skills=[skill],
-                                instruction_overrides=strategy_overrides,
-                                case_prefix=f"val-{skill.skill_id[:16]}-g",
-                                stage="transfer_validation",
-                                emit_event=False,
-                            )
-                            source_by_case.update(_update_candidate_sources(day3_dir, val_attempts))
-                            val_cases = _build_gpu_cases_from_attempts(root, val_attempts, include_references=True)
-                            val_jobs = prepare_evolution_batches(
-                                val_dir,
-                                run_id,
-                                f"{run_id}-g{gen}-val-{_task_slug(target_id)}",
-                                val_cases,
-                                owner,
-                                store,
-                                batch_size_tasks=1,
-                                run_limit=budget_limit,
-                                global_limit=GLOBAL_GPU_LIMIT_SECONDS,
-                            )
-                            _, val_gpu_status = _poll_jobs_until_done(
-                                val_jobs,
-                                store,
-                                poll_seconds=poll_seconds,
-                                once=once,
-                            )
-                            if val_gpu_status == "pending":
-                                overall_summary["status"] = "pending"
-                                gen_info["validations"] = val_outcomes
-                                _emit_json(overall_summary)
-                                return EXIT_OK
-                            if val_gpu_status != "complete":
-                                overall_summary["status"] = "incomplete"
-                                gen_info["validations"] = val_outcomes
-                                _emit_json(overall_summary)
-                                return EXIT_CHECK_FAILED
-
-                            val_pairs = [
-                                pair for vjob in val_jobs if (pair := _load_recorded_batch_pair(vjob)) is not None
-                            ]
-                            val_audit_map: dict[str, str] = {}
-                            if target_id == AUDIT_TASK_ID:
-                                val_audit_map, val_audit_status = _run_cuda115_audit_if_needed(
-                                    run_dir=val_dir,
-                                    run_id=run_id,
-                                    batch_prefix=f"{run_id}-g{gen}-val-{_task_slug(target_id)}",
-                                    batch_pairs=val_pairs,
-                                    owner=owner,
-                                    store=store,
-                                    budget_limit=budget_limit,
-                                    poll_seconds=poll_seconds,
-                                    once=once,
-                                )
-                                if val_audit_status == "pending":
-                                    overall_summary["status"] = "pending"
-                                    _emit_json(overall_summary)
-                                    return EXIT_OK
-                                if val_audit_status != "complete":
-                                    overall_summary["status"] = "incomplete"
-                                    _emit_json(overall_summary)
-                                    return EXIT_CHECK_FAILED
-
-                            val_raw_results = [
-                                item
-                                for _, r in val_pairs
-                                for item in r.get("results", [])
-                                if isinstance(item, dict)
-                            ]
-                            cand_summary_list = summarize_generation_tasks(
-                                [dev_by_id[target_id]],
-                                [r for _, r in val_pairs],
-                                audit_map=val_audit_map,
-                            )
-                            cand_summary = cand_summary_list[0] if cand_summary_list else {"task_id": target_id, "solved": False}
-                            base_summary = baseline_tasks_map.get(target_id) or {"task_id": target_id, "solved": False}
+                            incumbents_now = _load_incumbents(day3_dir)
                             origin_correct = _is_origin_verified_correct(
                                 skill,
                                 current_raw_results,
@@ -1913,44 +1886,174 @@ def run_evolve(args: Any) -> int:
                                 gen0_audit,
                             )
 
-                            decision = evaluate_transfer(
-                                _summary_to_eval_task_result(base_summary, task_id=target_id),
-                                _summary_to_eval_task_result(
-                                    cand_summary,
-                                    raw_results=val_raw_results,
-                                    task_id=target_id,
-                                    audit_map=val_audit_map or None,
-                                ),
-                                origin_task_id=skill.origin_task_id,
-                                target_task_id=target_id,
-                                origin_correct=origin_correct,
-                                candidate_audit_map=val_audit_map or None,
-                                matched_budget=True,
-                            )
-                            decision_dict = decision.to_dict()
-                            transfer_case_id = cand_summary.get("best_case_id")
-                            transfer_source_sha256: str | None = None
-                            if isinstance(transfer_case_id, str) and transfer_case_id:
-                                decision_dict["transfer_case_id"] = transfer_case_id
-                                transfer_src = source_by_case.get(transfer_case_id)
-                                if transfer_src:
-                                    transfer_source_sha256 = sha256_text(transfer_src)
-                                else:
-                                    for r in val_raw_results:
-                                        if str(r.get("case_id") or "") == transfer_case_id:
-                                            raw_sha = r.get("source_sha256")
-                                            if isinstance(raw_sha, str) and raw_sha.strip():
-                                                transfer_source_sha256 = raw_sha.strip()
-                                            break
-                                if transfer_source_sha256:
-                                    decision_dict["transfer_source_sha256"] = transfer_source_sha256
+                            target_decisions: list[dict[str, Any]] = []
+                            for target_id in target_ids:
+                                val_dir = gen_dir / "validation" / skill.skill_id / _task_slug(target_id)
+                                val_attempts = generate_generation_candidates(
+                                    root,
+                                    day3_dir,
+                                    val_dir,
+                                    gen,
+                                    [dev_by_id[target_id]],
+                                    client,
+                                    registry,
+                                    store,
+                                    run_id=run_id,
+                                    prior_results=None,
+                                    audit_results=None,
+                                    max_workers=parallel,
+                                    explicit_skills=[skill],
+                                    instruction_overrides=strategy_overrides,
+                                    incumbents=incumbents_now,
+                                    case_prefix=f"val-{skill.skill_id[:16]}-g",
+                                    stage="transfer_validation",
+                                    emit_event=False,
+                                )
+                                source_by_case.update(_update_candidate_sources(day3_dir, val_attempts))
+                                val_cases = _build_gpu_cases_from_attempts(root, val_attempts, include_references=True)
+                                val_jobs = prepare_evolution_batches(
+                                    val_dir,
+                                    run_id,
+                                    f"{run_id}-g{gen}-val-{_task_slug(target_id)}",
+                                    val_cases,
+                                    owner,
+                                    store,
+                                    batch_size_tasks=1,
+                                    run_limit=budget_limit,
+                                    global_limit=GLOBAL_GPU_LIMIT_SECONDS,
+                                )
+                                _, val_gpu_status = _poll_jobs_until_done(
+                                    val_jobs,
+                                    store,
+                                    poll_seconds=poll_seconds,
+                                    once=once,
+                                )
+                                if val_gpu_status == "pending":
+                                    overall_summary["status"] = "pending"
+                                    gen_info["validations"] = val_outcomes
+                                    _emit_json(overall_summary)
+                                    return EXIT_OK
+                                if val_gpu_status != "complete":
+                                    overall_summary["status"] = "incomplete"
+                                    gen_info["validations"] = val_outcomes
+                                    _emit_json(overall_summary)
+                                    return EXIT_CHECK_FAILED
 
-                            new_status = "validated" if decision.promoted else "rejected"
+                                val_pairs = [
+                                    pair for vjob in val_jobs if (pair := _load_recorded_batch_pair(vjob)) is not None
+                                ]
+                                val_audit_map: dict[str, str] = {}
+                                if target_id == AUDIT_TASK_ID:
+                                    val_audit_map, val_audit_status = _run_cuda115_audit_if_needed(
+                                        run_dir=val_dir,
+                                        run_id=run_id,
+                                        batch_prefix=f"{run_id}-g{gen}-val-{_task_slug(target_id)}",
+                                        batch_pairs=val_pairs,
+                                        owner=owner,
+                                        store=store,
+                                        budget_limit=budget_limit,
+                                        poll_seconds=poll_seconds,
+                                        once=once,
+                                    )
+                                    if val_audit_status == "pending":
+                                        overall_summary["status"] = "pending"
+                                        _emit_json(overall_summary)
+                                        return EXIT_OK
+                                    if val_audit_status != "complete":
+                                        overall_summary["status"] = "incomplete"
+                                        _emit_json(overall_summary)
+                                        return EXIT_CHECK_FAILED
+
+                                val_raw_results = [
+                                    item
+                                    for _, r in val_pairs
+                                    for item in r.get("results", [])
+                                    if isinstance(item, dict)
+                                ]
+                                cand_summary_list = summarize_generation_tasks(
+                                    [dev_by_id[target_id]],
+                                    [r for _, r in val_pairs],
+                                    audit_map=val_audit_map,
+                                )
+                                cand_summary = cand_summary_list[0] if cand_summary_list else {"task_id": target_id, "solved": False}
+                                base_summary = baseline_tasks_map.get(target_id) or {"task_id": target_id, "solved": False}
+                                inc_floor = _incumbent_floor_ms(incumbents_now.get(target_id))
+
+                                t_decision = evaluate_transfer(
+                                    _summary_to_eval_task_result(base_summary, task_id=target_id),
+                                    _summary_to_eval_task_result(
+                                        cand_summary,
+                                        raw_results=val_raw_results,
+                                        task_id=target_id,
+                                        audit_map=val_audit_map or None,
+                                    ),
+                                    origin_task_id=skill.origin_task_id,
+                                    target_task_id=target_id,
+                                    origin_correct=origin_correct,
+                                    candidate_audit_map=val_audit_map or None,
+                                    incumbent_best_ms=inc_floor,
+                                    matched_budget=True,
+                                )
+                                t_dict = t_decision.to_dict()
+                                transfer_case_id = cand_summary.get("best_case_id")
+                                transfer_source_sha256: str | None = None
+                                if isinstance(transfer_case_id, str) and transfer_case_id:
+                                    t_dict["transfer_case_id"] = transfer_case_id
+                                    transfer_src = source_by_case.get(transfer_case_id)
+                                    if transfer_src:
+                                        transfer_source_sha256 = sha256_text(transfer_src)
+                                    else:
+                                        for r in val_raw_results:
+                                            if str(r.get("case_id") or "") == transfer_case_id:
+                                                raw_sha = r.get("source_sha256")
+                                                if isinstance(raw_sha, str) and raw_sha.strip():
+                                                    transfer_source_sha256 = raw_sha.strip()
+                                                break
+                                    if transfer_source_sha256:
+                                        t_dict["transfer_source_sha256"] = transfer_source_sha256
+
+                                # Record transfer-validation winner in best_verified_ms without
+                                # overwriting main-generation incumbents.
+                                if cand_summary.get("solved") and _is_finite_positive(cand_summary.get("best_median_ms")):
+                                    incumbents_now = _update_best_verified_ms(
+                                        day3_dir,
+                                        target_id,
+                                        median_ms=float(cand_summary["best_median_ms"]),
+                                        case_id=str(transfer_case_id) if transfer_case_id else None,
+                                        source_sha256=transfer_source_sha256,
+                                        generation=gen,
+                                    )
+                                target_decisions.append(t_dict)
+
+                            all_passed = bool(target_decisions) and all(
+                                bool(td.get("promoted")) for td in target_decisions
+                            )
+                            primary_decision = dict(target_decisions[0])
+                            primary_decision["target_task_ids"] = target_ids
+                            primary_decision["target_decisions"] = target_decisions
+                            primary_decision["required_transfer_tasks"] = len(target_ids)
+                            primary_decision["passed_transfer_tasks"] = sum(
+                                1 for td in target_decisions if td.get("promoted")
+                            )
+                            if all_passed:
+                                primary_decision["promoted"] = True
+                                primary_decision["status"] = "validated"
+                                primary_decision["reason"] = "verified_multi_task_transfer"
+                            else:
+                                first_fail = next(
+                                    (td for td in target_decisions if not td.get("promoted")),
+                                    primary_decision,
+                                )
+                                primary_decision["promoted"] = False
+                                primary_decision["status"] = "rejected"
+                                primary_decision["reason"] = first_fail.get("reason") or "failed_transfer_validation"
+
+                            new_status = "validated" if all_passed else "rejected"
                             updated_skill = registry.update_status(
                                 skill.skill_id,
                                 new_status,
-                                validation=decision_dict,
-                                target_transfer_task_id=target_id,
+                                validation=primary_decision,
+                                target_transfer_task_id=primary_target_id,
                             )
                             if new_status == "validated":
                                 _persist_instruction_override(day3_dir, updated_skill)
@@ -1958,10 +2061,11 @@ def run_evolve(args: Any) -> int:
                                 {
                                     "skill_id": skill.skill_id,
                                     "origin_task_id": skill.origin_task_id,
-                                    "target_task_id": target_id,
+                                    "target_task_id": primary_target_id,
+                                    "target_task_ids": target_ids,
                                     "decision": new_status,
-                                    "reason": decision.reason,
-                                    "validation": decision_dict,
+                                    "reason": primary_decision["reason"],
+                                    "validation": primary_decision,
                                 }
                             )
                         _atomic_write_json(gen_dir / "validation.json", val_outcomes)

@@ -327,6 +327,32 @@ def _format_parent_source_block(parent_source: str | None) -> str:
     )
 
 
+def _format_incumbent_block(incumbent_summary: Mapping[str, Any] | None) -> str:
+    if not isinstance(incumbent_summary, Mapping):
+        return ""
+    bits: list[str] = []
+    gen = incumbent_summary.get("generation")
+    if isinstance(gen, int) and not isinstance(gen, bool):
+        bits.append(f"gen={gen}")
+    strategy = incumbent_summary.get("strategy")
+    if isinstance(strategy, str) and strategy.strip():
+        bits.append(f"strategy={_bound_text(strategy, 32)}")
+    median_ms = incumbent_summary.get("median_ms")
+    if isinstance(median_ms, (int, float)) and not isinstance(median_ms, bool) and median_ms > 0:
+        bits.append(f"incumbent_median_ms={float(median_ms):.4f}")
+    best_verified = incumbent_summary.get("best_verified_ms")
+    if isinstance(best_verified, (int, float)) and not isinstance(best_verified, bool) and best_verified > 0:
+        bits.append(f"best_verified_ms={float(best_verified):.4f}")
+    if not bits:
+        return ""
+    return (
+        "Verified incumbent anchor (this task already has a passing solution — "
+        "preserve exact correctness, bounds, and large-N edge cases while aiming "
+        "to match or beat the latency target):\n"
+        "- " + " | ".join(bits)
+    )
+
+
 def compose_generation_prompt(
     task_id: str,
     strategy: str,
@@ -337,6 +363,7 @@ def compose_generation_prompt(
     feedback_items: Sequence[dict[str, Any]] = (),
     instruction_override: str | None = None,
     parent_source: str | None = None,
+    incumbent_summary: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compose a deterministic, development-only CUDA generation prompt.
 
@@ -382,6 +409,10 @@ def compose_generation_prompt(
     skills_block = format_skills_block(selected_skills)
     if skills_block:
         sections.append(skills_block)
+
+    incumbent_block = _format_incumbent_block(incumbent_summary)
+    if incumbent_block:
+        sections.append(incumbent_block)
 
     feedback_block = _format_feedback_block(feedback_items)
     if feedback_block:
@@ -464,6 +495,7 @@ def compose_reflection_prompt(
     existing_skills: Sequence[Any] = (),
     max_proposals: int = 2,
     valid_dev_task_ids: Sequence[str] = (),
+    require_instruction_mutation: bool | None = None,
 ) -> dict[str, Any]:
     """Build a structured JSON-only reflection prompt for ``anthropic/claude-haiku-5-5``.
 
@@ -527,6 +559,26 @@ def compose_reflection_prompt(
   ]
 }}"""
 
+    if require_instruction_mutation is None:
+        has_failures = any(
+            (not s.get("solved"))
+            or int(s.get("audit_disqualified_count") or 0) > 0
+            or bool(s.get("failure_excerpts"))
+            for s in sanitized_summaries
+            if isinstance(s, Mapping)
+        )
+    else:
+        has_failures = bool(require_instruction_mutation)
+
+    instruction_requirement = (
+        "- REQUIRED: Because one or more development tasks failed compilation, correctness, "
+        "or the full-size audit, emit at least one proposal with `mutation_type: \"instruction\"` "
+        "targeting that failure class (e.g., boundary/grid-stride guards, explicit synchronization, "
+        "or launch-config validation) with concise reusable directive guidance in `summary`/`body`.\n"
+        if has_failures and capped_max_proposals >= 1
+        else ""
+    )
+
     sections = [
         (
             f"You are the RECURSOR evolution reflector ({REFLECTION_MODEL}) analyzing "
@@ -538,6 +590,7 @@ def compose_reflection_prompt(
             "- Separate verified facts (`observations`, backed by explicit metrics/logs) from "
             "unverified reasoning (`hypotheses`).\n"
             f"- Emit at most {capped_max_proposals} proposal(s) in `proposals`.\n"
+            f"{instruction_requirement}"
             "- Every proposal must have `target_transfer_task_id != origin_task_id`, and both "
             "IDs must come from `valid_dev_task_ids`.\n"
             "- Use `mutation_type: \"refine\"` with a valid `parent_id` when improving an existing "

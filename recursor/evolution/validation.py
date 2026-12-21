@@ -10,6 +10,8 @@ from typing import Any, Sequence
 MIN_SPEEDUP_GAIN_PCT = 5.0
 MIN_TIMING_SAMPLES = 30
 MAX_VALIDATED_PER_GEN = 2
+NOISE_MULTIPLIER = 2.0
+DEFAULT_TRANSFER_TASK_COUNT = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -235,6 +237,9 @@ def evaluate_transfer(
     audit_status: str | None = None,
     candidate_audit_map: dict[str, str] | None = None,
     min_gain_pct: float = MIN_SPEEDUP_GAIN_PCT,
+    noise_multiplier: float = NOISE_MULTIPLIER,
+    incumbent_best_ms: float | None = None,
+    incumbent_noise_pct: float | None = None,
     matched_budget: bool = True,
 ) -> ValidationDecision:
     """Evaluate whether a mutated skill passes cross-task promotion gates.
@@ -247,8 +252,9 @@ def evaluate_transfer(
     5. ``correctness_regression``
     6. ``resolved_failure`` (promote)
     7. ``missing_timing``
-    8. ``insufficient_timing_samples`` (when both noise estimates are missing)
-    9. ``verified_speedup`` (promote when ``gain_pct > max(min_gain_pct, noise_pct)``)
+    8. ``insufficient_timing_samples`` (when all noise estimates are missing)
+    9. ``verified_speedup`` (promote when ``gain_pct > max(min_gain_pct, noise_multiplier * noise_pct)``
+       measured against ``min(current_gen_base, all_time_incumbent)``)
     10. ``below_gain_or_noise_threshold`` (reject)
     """
     if not origin_correct:
@@ -315,7 +321,11 @@ def evaluate_transfer(
         "candidate_strategies": candidate_strategies,
         "baseline_noise_pct": baseline_noise_pct,
         "candidate_noise_pct": candidate_noise_pct,
+        "incumbent_best_ms": incumbent_best_ms if _is_finite_positive(incumbent_best_ms) else None,
+        "incumbent_noise_pct": incumbent_noise_pct if _is_finite_non_negative(incumbent_noise_pct) else None,
+        "current_gen_base_ms": baseline_best_ms,
         "min_gain_pct": min_gain_pct,
+        "noise_multiplier": float(noise_multiplier),
         "min_timing_samples": MIN_TIMING_SAMPLES,
     }
 
@@ -361,10 +371,25 @@ def evaluate_transfer(
             evidence=evidence,
         )
 
+    inc_ms = float(incumbent_best_ms) if _is_finite_positive(incumbent_best_ms) else None
+    inc_noise = float(incumbent_noise_pct) if _is_finite_non_negative(incumbent_noise_pct) else None
+    if baseline_best_ms is not None and _is_finite_positive(baseline_best_ms):
+        effective_baseline_ms: float | None = (
+            min(float(baseline_best_ms), inc_ms) if inc_ms is not None else float(baseline_best_ms)
+        )
+    else:
+        effective_baseline_ms = inc_ms
+    evidence["effective_baseline_ms"] = effective_baseline_ms
+    evidence["anchored_to_incumbent"] = bool(
+        inc_ms is not None
+        and effective_baseline_ms is not None
+        and inc_ms <= effective_baseline_ms
+    )
+
     if (
-        baseline_best_ms is None
+        effective_baseline_ms is None
         or candidate_best_ms is None
-        or not _is_finite_positive(baseline_best_ms)
+        or not _is_finite_positive(effective_baseline_ms)
         or not _is_finite_positive(candidate_best_ms)
     ):
         return _make_decision(
@@ -376,7 +401,7 @@ def evaluate_transfer(
             matched_budget=matched_budget,
             baseline_correct_count=baseline_correct_count,
             candidate_correct_count=candidate_correct_count,
-            baseline_best_ms=baseline_best_ms,
+            baseline_best_ms=effective_baseline_ms,
             candidate_best_ms=candidate_best_ms,
             resolved_failure=False,
             regression_count=0,
@@ -384,10 +409,10 @@ def evaluate_transfer(
             evidence=evidence,
         )
 
-    speedup_ratio = baseline_best_ms / candidate_best_ms
+    speedup_ratio = effective_baseline_ms / candidate_best_ms
     gain_pct = (speedup_ratio - 1.0) * 100.0
 
-    if baseline_noise_pct is None and candidate_noise_pct is None:
+    if baseline_noise_pct is None and candidate_noise_pct is None and inc_noise is None:
         return _make_decision(
             promoted=False,
             reason="insufficient_timing_samples",
@@ -397,7 +422,7 @@ def evaluate_transfer(
             matched_budget=matched_budget,
             baseline_correct_count=baseline_correct_count,
             candidate_correct_count=candidate_correct_count,
-            baseline_best_ms=baseline_best_ms,
+            baseline_best_ms=effective_baseline_ms,
             candidate_best_ms=candidate_best_ms,
             speedup_ratio=round(speedup_ratio, 6),
             gain_pct=round(gain_pct, 4),
@@ -409,8 +434,8 @@ def evaluate_transfer(
             evidence=evidence,
         )
 
-    combined_noise_pct = max(baseline_noise_pct or 0.0, candidate_noise_pct or 0.0)
-    required_gain_pct = max(float(min_gain_pct), combined_noise_pct)
+    combined_noise_pct = max(baseline_noise_pct or 0.0, candidate_noise_pct or 0.0, inc_noise or 0.0)
+    required_gain_pct = max(float(min_gain_pct), float(noise_multiplier) * combined_noise_pct)
     promoted = gain_pct > required_gain_pct
 
     return _make_decision(
@@ -422,7 +447,7 @@ def evaluate_transfer(
         matched_budget=matched_budget,
         baseline_correct_count=baseline_correct_count,
         candidate_correct_count=candidate_correct_count,
-        baseline_best_ms=baseline_best_ms,
+        baseline_best_ms=effective_baseline_ms,
         candidate_best_ms=candidate_best_ms,
         speedup_ratio=round(speedup_ratio, 6),
         gain_pct=round(gain_pct, 4),
@@ -471,22 +496,16 @@ def _entry_best_speedup(entry: dict[str, Any] | None) -> float | None:
     return None
 
 
-def select_transfer_target(
+def select_transfer_targets(
     proposal: Any,
     dev_tasks: Sequence[dict[str, Any]],
     leaderboard_tasks: dict[str, dict[str, Any]] | None = None,
-) -> str:
-    """Deterministically select a transfer target dev task distinct from origin.
-
-    If ``proposal.target_transfer_task_id`` is already a valid development task
-    distinct from ``origin_task_id``, it is returned immediately. Otherwise all
-    eligible development tasks are scored:
-      - ``+4`` for matching task family
-      - ``+2`` per overlapping tag
-      - ``+3`` if unsolved in ``leaderboard_tasks``
-      - ``+2`` if best speedup ``< 1.0`` in ``leaderboard_tasks``
-    Ties are broken by ``task_id`` ascending.
-    """
+    *,
+    count: int = DEFAULT_TRANSFER_TASK_COUNT,
+) -> list[str]:
+    """Deterministically select up to ``count`` distinct transfer target dev tasks."""
+    if count < 1:
+        raise ValueError(f"count must be >= 1, got {count!r}")
     origin_task_id = str(_get_field(proposal, "origin_task_id", "") or "").strip()
 
     tasks_by_id: dict[str, dict[str, Any]] = {}
@@ -507,9 +526,10 @@ def select_transfer_target(
             f"No eligible development task available for transfer from {origin_task_id!r}"
         )
 
+    selected: list[str] = []
     preferred = str(_get_field(proposal, "target_transfer_task_id", "") or "").strip()
     if preferred and preferred != origin_task_id and preferred in tasks_by_id:
-        return preferred
+        selected.append(preferred)
 
     origin_task = tasks_by_id.get(origin_task_id, {})
     origin_family = str(
@@ -525,6 +545,8 @@ def select_transfer_target(
 
     scored: list[tuple[int, str]] = []
     for task_id, task in eligible:
+        if task_id in selected:
+            continue
         score = 0
         task_family = str(task.get("family", "") or "").strip().lower()
         if origin_family and task_family and task_family == origin_family:
@@ -545,7 +567,20 @@ def select_transfer_target(
         scored.append((-score, task_id))
 
     scored.sort()
-    return scored[0][1]
+    for _, task_id in scored:
+        if len(selected) >= count:
+            break
+        selected.append(task_id)
+    return selected[:count]
+
+
+def select_transfer_target(
+    proposal: Any,
+    dev_tasks: Sequence[dict[str, Any]],
+    leaderboard_tasks: dict[str, dict[str, Any]] | None = None,
+) -> str:
+    """Deterministically select a single transfer target dev task distinct from origin."""
+    return select_transfer_targets(proposal, dev_tasks, leaderboard_tasks=leaderboard_tasks, count=1)[0]
 
 
 def rank_and_cap_proposals(
@@ -582,12 +617,15 @@ def rank_and_cap_proposals(
 
 
 __all__ = [
+    "DEFAULT_TRANSFER_TASK_COUNT",
     "MAX_VALIDATED_PER_GEN",
     "MIN_SPEEDUP_GAIN_PCT",
     "MIN_TIMING_SAMPLES",
+    "NOISE_MULTIPLIER",
     "ValidationDecision",
     "evaluate_transfer",
     "measure_noise_pct",
     "rank_and_cap_proposals",
     "select_transfer_target",
+    "select_transfer_targets",
 ]

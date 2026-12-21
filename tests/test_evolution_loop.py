@@ -1000,6 +1000,167 @@ class Day3RegressionTests(unittest.TestCase):
             self.assertEqual(persisted["CUDA/185"]["case_id"], "g3-185-fast")
             self.assertEqual(persisted["CUDA/185"]["median_ms"], 6.5)
 
+    def test_weak_baseline_false_positive_rejected_by_incumbent_anchor(self) -> None:
+        from recursor.evolution.validation import evaluate_transfer
+
+        # Exact CUDA/20 scenario: +11.52% vs G2 base (3.3533ms), but -2.69% vs G0 incumbent (2.9262ms).
+        baseline = {
+            "candidates": [
+                {"case_id": "g2-20-d", "status": "correct", "median_ms": 3.3533, "noise_pct": 0.1},
+            ]
+        }
+        candidate = {
+            "candidates": [
+                {"case_id": "val-20-m", "status": "correct", "median_ms": 3.0069, "noise_pct": 1.0},
+            ]
+        }
+        decision = evaluate_transfer(
+            baseline,
+            candidate,
+            origin_task_id="CUDA/231",
+            target_task_id="CUDA/20",
+            origin_correct=True,
+            incumbent_best_ms=2.9262,
+            matched_budget=True,
+        )
+        self.assertFalse(decision.promoted)
+        self.assertEqual(decision.reason, "below_gain_or_noise_threshold")
+        self.assertTrue(decision.evidence["anchored_to_incumbent"])
+        self.assertAlmostEqual(decision.baseline_best_ms, 2.9262, places=4)
+        self.assertLess(decision.gain_pct, 0.0)
+
+    def test_two_times_noise_threshold_enforced(self) -> None:
+        from recursor.evolution.validation import evaluate_transfer
+
+        baseline = {
+            "candidates": [
+                {"case_id": "b1", "status": "correct", "median_ms": 1.0, "noise_pct": 5.0},
+            ]
+        }
+        # +8% gain is > 5% and > 1x noise, but BELOW 2x noise (10%) -> reject.
+        cand_8pct = {
+            "candidates": [
+                {"case_id": "c1", "status": "correct", "median_ms": 1.0 / 1.08, "noise_pct": 1.0},
+            ]
+        }
+        d_reject = evaluate_transfer(
+            baseline, cand_8pct, origin_task_id="CUDA/189", target_task_id="CUDA/90"
+        )
+        self.assertFalse(d_reject.promoted)
+        self.assertAlmostEqual(d_reject.required_gain_pct, 10.0, places=3)
+
+        # +11% gain exceeds 2x noise (10%) -> promote.
+        cand_11pct = {
+            "candidates": [
+                {"case_id": "c2", "status": "correct", "median_ms": 1.0 / 1.11, "noise_pct": 1.0},
+            ]
+        }
+        d_promote = evaluate_transfer(
+            baseline, cand_11pct, origin_task_id="CUDA/189", target_task_id="CUDA/90"
+        )
+        self.assertTrue(d_promote.promoted)
+        self.assertEqual(d_promote.reason, "verified_speedup")
+
+    def test_select_transfer_targets_returns_two_distinct_non_origin_tasks(self) -> None:
+        from recursor.evolution.validation import select_transfer_targets
+
+        dev_tasks = [
+            {"task_id": "CUDA/189", "family": "reductions", "tags": ["scan", "warp"]},
+            {"task_id": "CUDA/134", "family": "reductions", "tags": ["reduction", "warp"]},
+            {"task_id": "CUDA/90", "family": "reductions", "tags": ["dot", "reduction"]},
+            {"task_id": "CUDA/20", "family": "stencils", "tags": ["stencil"]},
+        ]
+        proposal = {
+            "origin_task_id": "CUDA/189",
+            "family": "reductions",
+            "tags": ["warp", "reduction"],
+            "target_transfer_task_id": "CUDA/90",
+        }
+        targets = select_transfer_targets(proposal, dev_tasks, count=2)
+        self.assertEqual(len(targets), 2)
+        self.assertEqual(len(set(targets)), 2)
+        self.assertNotIn("CUDA/189", targets)
+        self.assertEqual(targets[0], "CUDA/90")
+        self.assertEqual(targets[1], "CUDA/134")
+
+    def test_incumbent_anchored_prompt_and_forced_instruction_mutation_directive(self) -> None:
+        from recursor.evolution.prompts import compose_generation_prompt, compose_reflection_prompt
+
+        gen = compose_generation_prompt(
+            "CUDA/185",
+            "memory",
+            base_prompt="Implement CUDA kernel.",
+            incumbent_summary={
+                "generation": 1,
+                "strategy": "parallel",
+                "median_ms": 8.6643,
+                "best_verified_ms": 8.1000,
+            },
+        )
+        self.assertIn("Verified incumbent anchor", gen["prompt"])
+        self.assertIn("8.6643", gen["prompt"])
+        self.assertIn("8.1000", gen["prompt"])
+
+        refl = compose_reflection_prompt(
+            3,
+            [{"task_id": "CUDA/185", "solved": False, "failure_excerpts": ["invalid argument"]}],
+            valid_dev_task_ids=["CUDA/185", "CUDA/207"],
+            max_proposals=2,
+        )
+        self.assertIn('mutation_type: "instruction"', refl["prompt"])
+        self.assertIn("REQUIRED:", refl["prompt"])
+
+    def test_best_verified_ms_preserves_main_gen_median_and_lowers_floor(self) -> None:
+        from recursor.evolution.orchestrator import (
+            _incumbent_floor_ms,
+            _load_incumbents,
+            _update_best_verified_ms,
+        )
+
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            day3_dir = Path(tmp) / "day3"
+            day3_dir.mkdir(parents=True)
+            (day3_dir / "incumbents.json").write_text(
+                json.dumps(
+                    {
+                        "CUDA/90": {
+                            "task_id": "CUDA/90",
+                            "case_id": "candidate-90-parallel",
+                            "strategy": "parallel",
+                            "generation": 0,
+                            "median_ms": 0.1940,
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            _update_best_verified_ms(
+                day3_dir,
+                "CUDA/90",
+                median_ms=0.1531,
+                case_id="val-gen2-90-parallel",
+                source_sha256="abc123",
+                generation=2,
+            )
+            inc = _load_incumbents(day3_dir)["CUDA/90"]
+            # Main-gen columns untouched!
+            self.assertEqual(inc["generation"], 0)
+            self.assertEqual(inc["median_ms"], 0.1940)
+            self.assertEqual(inc["best_verified_ms"], 0.1531)
+            self.assertEqual(_incumbent_floor_ms(inc), 0.1531)
+
+            # Slower transfer run does not overwrite best_verified_ms.
+            _update_best_verified_ms(
+                day3_dir,
+                "CUDA/90",
+                median_ms=0.2200,
+                case_id="val-gen3-slower",
+                generation=3,
+            )
+            self.assertEqual(_load_incumbents(day3_dir)["CUDA/90"]["best_verified_ms"], 0.1531)
+
 
 if __name__ == "__main__":
     unittest.main()

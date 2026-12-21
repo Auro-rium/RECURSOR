@@ -31,7 +31,7 @@ VALID_STRATEGIES: tuple[str, ...] = (
 ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
     "proposed": frozenset({"proposed", "experimental", "rejected"}),
     "experimental": frozenset({"experimental", "validated", "rejected"}),
-    "validated": frozenset({"validated"}),
+    "validated": frozenset({"validated", "rejected"}),
     "rejected": frozenset({"rejected"}),
 }
 
