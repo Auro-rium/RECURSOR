@@ -1,166 +1,102 @@
 # RECURSOR
 
-RECURSOR is an execution-grounded CUDA engineering agent. It synthesizes competing kernel implementations, verifies their correctness on NVIDIA GPUs, ranks measured performance, and preserves execution and inference traces for subsequent optimization. The evaluator uses a pinned NVIDIA ComputeEval suite, private Kaggle Tesla T4 workers (`sm_75`, CUDA 13.0), and a transactional SQLite ledger.
+RECURSOR is an execution-grounded CUDA engineering agent. It synthesizes competing kernel implementations, verifies correctness on NVIDIA GPUs, ranks measured performance, extracts and validates reusable optimization skills, and evaluates them on sealed held-out tasks. All core functionality is **Python 3.12+ stdlib-only** using a pinned NVIDIA ComputeEval 2026.1 suite, private Kaggle Tesla T4 workers (`sm_75`, CUDA 13.0), and a transactional SQLite ledger.
 
 - **Public report**: [https://recursor-lab.vercel.app](https://recursor-lab.vercel.app)
-- **Current release**: Reference validation, independent multi-strategy kernel evaluation, workload-scale correctness auditing, and inference/billing observability. The next research phase is verified skill evolution.
+- **Paper & Guides**: [Paper](docs/paper.html) · [Reproduction Guide](docs/reproduction-guide.md) · [Demo Walkthrough](docs/demo-walkthrough.md)
+- **Interactive Dashboards**: [Release Dashboard](artifacts/release-dashboard.html) · [Day 5 Ablation Report](artifacts/day5-report.html) · [Explainer](artifacts/explainer.html)
 
 ---
 
-## Architecture & Repository Layout
+## Final Headline Results (Days 1–5)
+
+Evaluated with pinned `anthropic/claude-haiku-5-5` on Tesla T4 (`sm_75`, CUDA 13.0) across **20 ComputeEval 2026.1 tasks** (12 `development`, 8 sealed `heldout`).
+
+### Development Evolution (G0 → G5, 12 tasks)
+
+Source: [`runs/day3/FROZEN_GEN5.json`](runs/day3/FROZEN_GEN5.json) (G1–G5 hash-chained snapshot `6d41c276b5cc5161...`, 1 validated skill / 9 rejected).
+
+| Gen | Solved | Beats Ref | Single-Gen Geomean | Incumbent Floor Geomean |
+|---:|---:|---:|---:|---:|
+| **G0** (Baseline) | 11 / 12 | 8 / 12 | `0.833×` | `0.833×` |
+| **G1** | 10 / 12 | 6 / 12 | `0.992×` | `1.057×` |
+| **G2** | 10 / 12 | 5 / 12 | `0.544×` | `1.061×` |
+| **G3** | 10 / 12 | 7 / 12 | `0.566×` | `1.067×` |
+| **G4** | **12 / 12** | **10 / 12** | **`1.119×`** | `1.147×` |
+| **G5** (Frozen) | **12 / 12** | 9 / 12 | `1.038×` | **`1.186×`** |
+
+*Incumbent floor* = `geomean(g0_reference_median_ms / min_verified_candidate_median_ms_through_gen)` across solved tasks. `CUDA/115` was disqualified by a 67,108,864-element audit in G0 (`0.0075 ms` fake `319×` speedup) and recovered to **`2.3610 ms`** by G5.
+
+### Sealed Held-Out 3-Way Ablation (Day 5, 8 unseen tasks)
+
+Source: [`runs/day5/summary.json`](runs/day5/summary.json) (72 candidates, 5 GPU batches, `693.21 s` GPU time, blind case IDs).
+
+| Arm | Solved | Beats Ref | Geomean vs Ref | Status Counts |
+|---|---:|---:|---:|---|
+| **A** — Vanilla Haiku (Gen 0) | **8 / 8** | 5 / 8 | `1.208×` | 22 correct, 1 incorrect, 1 timeout |
+| **B** — Hardened Harness (0 Skills) | 7 / 8 | 5 / 8 | **`1.222×`** | 21 correct, 3 timeout |
+| **C** — RECURSOR (Frozen Gen 5) | 6 / 8 | 4 / 8 | `1.170×` | 18 correct, 3 incorrect, 3 timeout |
+
+- **Paired C vs B** (6 jointly solved): **`1.011×` geomean** (2 wins / 1 loss / 3 ties) — e.g. `CUDA/114` (`+14.5%`), `CUDA/136` (`+2.2%`).
+- **Paired C vs A** (6 jointly solved): **`0.967×` geomean** (2 wins / 3 losses / 1 tie).
+- **Honest result**: **1 / 5** scoreboard targets passed (`geomean_vs_ref >= 1.00×`). On `CUDA/99`, the injected reduction skill caused floating-point `EPSILON` (`1e-5`) assertion drift (**0/3** with skill vs **3/3** without).
+
+### Compute & Billing Totals
+
+- **Inference ledger** ([`runs/usage-summary.json`](runs/usage-summary.json)): `359` total calls (`356` completed, `3` started/unbilled), **`$0.706`** effective cost (`$0.705` reconciled billed across `354` calls).
+- **Evolution GPU (G1–G5)**: `2,028.24 s` across `33` Kaggle batches.
+- **Day 5 Ablation GPU**: `693.21 s` across `5` Kaggle batches.
+
+---
+
+## Quickstart
+
+Requires Python **3.12+**. Core package has **zero** runtime dependencies.
+
+```bash
+# Clean stdlib-only install
+python3 -m pip install -e .
+
+# Offline unit & integration test suite (no GPU or API keys needed)
+python3 -m unittest discover -s tests
+
+# Verify sealed Day 5 replay bundle offline
+python3 -c "from pathlib import Path; from recursor.ablation.replay import verify_replay_bundle; print(verify_replay_bundle(Path('runs/day5/replay.json')))"
+
+# Check credential presence for live runs (never prints secrets)
+recursor doctor
+```
+
+For live Kaggle/Backboard execution (`recursor run baseline`, `recursor evolve`, `recursor ablate`, `recursor usage --sync-billing`), snapshot chain verification, and upstream attribution, see the [Reproduction Guide](docs/reproduction-guide.md).
+
+---
+
+## Repository Layout
 
 ```text
 recursor/
   cli.py                   # Unified `recursor` CLI (JSON output, deterministic exit codes 0-6)
-  inference.py             # Stateless BackboardClient (fresh thread, memory/web-search off, fence parser)
+  inference.py             # Stateless BackboardClient (fresh thread, memory/web-search off)
   benchmarks.py            # Pinned ComputeEval 2026.1 20-task adapter + 30-sample CUDA-event timing
-  kaggle_worker.py         # Private Kaggle kernel packager, submit/resume polling, SHA-256 verifier
+  kaggle_worker.py         # Private Kaggle kernel packager, resume polling, SHA-256 verifier
   storage.py               # WAL-mode SQLite Store for runs, events, batches, and GPU budget ledger
-  arena/
-    baseline.py            # Resumable baseline orchestrator (`recursor run baseline`)
-    generation.py          # Multi-strategy (`direct`, `memory`, `parallel`) synthesis + checkpoints
-    execution.py           # Slot-aware Kaggle batch packaging, polling, and raw log collection
-    audit.py               # Supplementary full-workload correctness audit (67,108,864-elem CUDA/115)
-    reporting.py           # Leaderboard ranking (`runs/day2/leaderboard.json`) and HTML rendering
-  observability/
-    ledger.py              # SQLite `inference_usage` ledger, `inference_context`, historical backfill
-    billing.py             # Read-only Backboard billing client and unique-match reconciliation
-    reporting.py           # Usage aggregation (`runs/usage-summary.json`) and HTML report renderer
+  arena/                   # Day 2 baseline orchestrator, 67M CUDA/115 audit, leaderboard reporting
+  evolution/               # Days 3-4 skill loop, snapshots, transfer validation, Skill DNA
+  ablation/                # Day 5 sealed 8-task 3-way ablation, blind IDs, replay verifier
+  observability/           # SQLite `inference_usage` ledger, billing reconciliation, reporting
 worker/
   runner.py                # Stdlib-only GPU case executor (source/command policy and timeouts)
+docs/
+  reproduction-guide.md    # Clean-install, offline verification, CLI & licensing guide
+  demo-walkthrough.md      # Narrative trace: CUDA/115, CUDA/20, CUDA/189->90, Day 5 unseen test
 ```
 
 ### Key Design Invariants
 
-- **Instrumented inference**: Live model requests use `BackboardClient` with an inference context containing run, stage, generation, task, strategy, and attempt identifiers. Successful and failed calls are recorded with elapsed time and error classification.
-- **Credential & prompt isolation**: Raw prompts, API keys, and auth headers are never written to SQLite, `batch.json`, `job.json`, or `kernel.py`. The ledger stores `prompt_sha256` digests and redacts secrets from error strings; unreported token or cost fields remain explicit `null`.
-- **Held-out split enforcement**: `recursor.benchmarks.prompt_for()` rejects `heldout` tasks. `worker probe` and `run validate` (without `--include-smoke`) never invoke inference.
-- **Execution boundaries and budget**: Each candidate runs in an isolated case directory with restricted source and command policy, timeouts, and CUDA-event timing. The worker uses disposable private Kaggle jobs with internet disabled. The local ledger reserves GPU time before submission and preserves the resulting logs.
-- **Audit-gated rankings**: Supplementary randomized workload-scale validation can disqualify candidates that pass the original tests. The CUDA/115 audit preserves the original timing trace and excludes the invalid result.
-
----
-
-## Verified Baseline Results
-
-### Reference Validation
-
-All **20** pinned ComputeEval references (`12` `development`: 8 hard, 4 medium; `8` `heldout`: 4 hard, 4 medium across `memory_layout`, `reductions`, `tiled_numerics`, and `stencils`) compiled, passed correctness checks, and produced 30 valid CUDA-event timing samples each on Tesla T4. `CUDA/102` is isolated as a smoke-only control outside the 20-task benchmark.
-
-### Generation-Zero Arena (`day2-baseline`)
-
-Evaluated across the 12 `development` tasks using pinned `anthropic/claude-haiku-5-5` with zero skill retrieval or execution feedback:
-
-| Metric | Result | Notes |
-|---|---|---|
-| Candidates generated | **36 / 36** | 12 tasks × 3 strategies (`direct`, `memory`, `parallel`) |
-| Compiled | **36 / 36** | Zero compile failures |
-| Final correct | **29 / 36** | 6 test failures + 1 audit disqualification |
-| Tasks solved | **11 / 12** | Only `CUDA/115` unsolved after audit |
-| Tasks faster than reference | **8 / 12** | Lower median latency on 8 of 11 comparable solved tasks |
-| Peak verified speedup | **6.76x** | `CUDA/189` cooperative parallel prefix sum (`candidate-189-memory`: `1.118 ms` vs `7.561 ms`) |
-| Best-per-task geomean speedup | **0.83x** | `0.8328x` across 11 comparable solved tasks (`0.54x` across all 29 valid candidates) |
-| Invalid apparent speedup rejected | **319x** | `CUDA/115` (`0.0075 ms` vs `2.403 ms` measured for an incomplete output) |
-
-On CUDA/115, a candidate passed the smaller correctness test and produced an implausible timing on the larger benchmark. A supplementary GPU audit verified all 67,108,864 output elements and confirmed the candidate failed. Its original timing samples remain in the execution trace for analysis.
-
----
-
-## Setup
-
-Requires Python **3.12+**.
-
-1. **Install package** (include `[kaggle]` if `kaggle` CLI is not already on `PATH`):
-
-   ```bash
-   python3 -m pip install -e ".[kaggle]"
-   # or: python3 -m pip install -e .
-   ```
-
-2. **Configure environment** (copy `.env.example` to `.env`; ambient environment variables take precedence, and `.env` / `kaggle.json` must remain untracked):
-
-   - `BACKBOARD_API_KEY`: Backboard API key (required for live inference and `--sync-billing`).
-   - `BACKBOARD_PROVIDER`: `anthropic`
-   - `BACKBOARD_MODEL`: `claude-haiku-5-5`
-   - `KAGGLE_KERNEL_ID` (as `owner/slug`) or `KAGGLE_USERNAME`
-   - Kaggle auth: `KAGGLE_API_TOKEN` / `KAGGLE_KEY` or `kaggle.json` in `KAGGLE_CONFIG_DIR` (defaults to `~/.kaggle`)
-   - `RECURSOR_DB`: Optional SQLite path override
-
-3. **Verify environment** (checks credential presence only; never prints secret values):
-
-   ```bash
-   recursor doctor
-   ```
-
----
-
-## CLI Workflows
-
-All CLI commands emit structured JSON to stdout.
-
-### Validation & Worker Operations
-
-```bash
-# Verify the bundled pinned ComputeEval archive and benchmark manifest
-recursor benchmark prepare
-
-# Run 0-case private Kaggle T4 environment probe (no inference)
-recursor worker probe --timeout 600
-
-# Run 3-case smoke check on CUDA/102 (broken, incorrect, generated)
-recursor run smoke --timeout 900
-
-# Run 20-task reference validation (held-out prompts isolated from inference)
-recursor run validate --timeout 1800
-
-# Resume an interrupted Kaggle job via status/output only (no re-push)
-recursor resume --batch-id <batch-id>
-
-# Inspect recorded runs and GPU budget accounting
-recursor report
-```
-
-### Kernel Arena
-
-```bash
-recursor run baseline [--phase {all,generate,gpu,report}] [--parallel {1,2,3}] [--poll-seconds N] [--once]
-```
-
-- Run the probe, smoke check and reference validation against the same SQLite database first. The arena verifies these recorded qualification results before issuing baseline inference requests.
-- Resumable across `generate`, `gpu`, and `report` phases. The workload audit runs automatically after GPU completion.
-- Writes per-attempt checkpoints to `runs/day2/`, leaderboard JSON to `runs/day2/leaderboard.json`, and standalone HTML to `artifacts/day2-report.html`.
-
-### Local Telemetry & Billing Reconciliation
-
-```bash
-recursor usage --sync-billing --db runs/recursor.sqlite
-```
-
-- Backfills Day 1 (`qualification`, `smoke`) and Day 2 (`baseline_generation`) checkpoints into `runs/recursor.sqlite` without re-invoking inference.
-- With `--sync-billing`, queries the read-only Backboard billing endpoint and performs conservative unique-match charge reconciliation.
-- Tracks fresh input, cached input, cache-write, output, and reasoning token counts alongside provider-reported and reconciled billing costs without double-counting.
-- Outputs `runs/usage-summary.json` and `artifacts/usage-report.html`.
-
-### Exit Codes
-
-- `0`: Success (`ok: true`)
-- `1`: General, configuration, store, or missing-job error
-- `2`: Check failed after execution (smoke, validation, or audit failure)
-- `3`: GPU budget limit exceeded (`BudgetExceededError`)
-- `4`: Backboard inference error (`BackboardError`)
-- `5`: Kaggle timeout (`KaggleTimeoutError`)
-- `6`: Kaggle worker or SHA-256 integrity error (`KaggleWorkerError` / `SourceIntegrityError`)
-
----
-
-## Tests
-
-Run the offline unit and integration test suite. The pinned upstream archive and compact qualification fixtures are included, and external inference and GPU execution are mocked.
-
-```bash
-python3 -m unittest discover -s tests -v
-```
-
-Verified status: **110 tests passed in a clean checkout**.
+- **Credential & prompt isolation**: Raw prompts, API keys, and auth headers are never written to SQLite, `batch.json`, `job.json`, or `kernel.py`. Only `prompt_sha256` digests are stored.
+- **Held-out split enforcement**: `recursor.benchmarks.prompt_for()` rejects `heldout` tasks during development and evolution.
+- **Audit-gated rankings**: Supplementary 67M-element GPU audits disqualify shortcut candidates while preserving their original timing traces.
+- **Incumbent anchoring & noise gating**: Skill promotion requires beating the incumbent anchor and clearing the `2×` timing noise margin.
 
 ---
 
