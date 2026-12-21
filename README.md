@@ -3,8 +3,8 @@
 RECURSOR is an execution-grounded CUDA engineering agent. It synthesizes competing kernel implementations, verifies correctness on NVIDIA GPUs, ranks measured performance, extracts and validates reusable optimization skills, and evaluates them on sealed held-out tasks. All core functionality is **Python 3.12+ stdlib-only** using a pinned NVIDIA ComputeEval 2026.1 suite, private Kaggle Tesla T4 workers (`sm_75`, CUDA 13.0), and a transactional SQLite ledger.
 
 - **Public report**: [https://recursor-lab.vercel.app](https://recursor-lab.vercel.app)
-- **Paper & Guides**: [Paper](docs/paper.html) · [Reproduction Guide](docs/reproduction-guide.md) · [Demo Walkthrough](docs/demo-walkthrough.md)
-- **Interactive Dashboards**: [Release Dashboard](artifacts/release-dashboard.html) · [Day 5 Ablation Report](artifacts/day5-report.html) · [Explainer](artifacts/explainer.html)
+- **Paper & Guides**: [Paper (HTML)](artifacts/recursor.html#paper) · [Paper (PDF)](docs/paper.pdf) · [Reproduction Guide](docs/reproduction-guide.md) · [Demo Walkthrough](docs/demo-walkthrough.md)
+- **Unified Interactive Hub**: [All Reports & Explorer (Single File)](artifacts/recursor.html) · [Day 5 Ablation](artifacts/recursor.html#day5) · [Explainer](artifacts/recursor.html#explainer)
 
 ---
 
