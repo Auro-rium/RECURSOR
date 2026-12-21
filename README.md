@@ -15,7 +15,7 @@
 
 - **Live Interactive Hub**: [https://recursor-lab.vercel.app](https://recursor-lab.vercel.app) *(all 9 views in one app: Overview, Paper, Explainer, Days 1–5, Usage)*
 - **Paper**: [PDF (`docs/paper.pdf`)](docs/paper.pdf) · [Markdown (`docs/paper.md`)](docs/paper.md) · [Interactive HTML](artifacts/recursor.html#paper)
-- **Guides**: [Reproduction Guide](docs/reproduction-guide.md) · [Demo Walkthrough](docs/demo-walkthrough.md) · [Changelog](CHANGELOG.md)
+- **Guides**: [Reproduction Guide](docs/reproduction-guide.md) · [Demo Walkthrough](docs/demo-walkthrough.md)
 - **Local Single-File App**: [`artifacts/recursor.html`](artifacts/recursor.html) ([Day 5 Ablation](artifacts/recursor.html#day5) · [Explainer](artifacts/recursor.html#explainer))
 
 ---
