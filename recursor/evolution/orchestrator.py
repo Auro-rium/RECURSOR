@@ -2032,7 +2032,11 @@ def run_evolve(args: Any) -> int:
                                     origin_correct=origin_correct,
                                     candidate_audit_map=val_audit_map or None,
                                     incumbent_best_ms=inc_floor,
-                                    mutation_type=skill.mutation_type,
+                                    mutation_type=(
+                                        skill.evidence.get("mutation_type")
+                                        if isinstance(skill.evidence, dict)
+                                        else None
+                                    ),
                                     matched_budget=True,
                                 )
                                 t_dict = t_decision.to_dict()
