@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RECURSOR Day 5 — Sealed 8-Task 3-Way Held-Out Ablation</title>
+<style>
+:root {
+  --bg: #111611;
+  --panel: #191f19;
+  --panel2: #1f271f;
+  --line: #303e30;
+  --green: #b6f56e;
+  --teal: #6be5c4;
+  --amber: #efbc79;
+  --red: #f1a092;
+  --muted: #a0afa0;
+  --text: #eef3ea;
+  --sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: var(--sans); line-height: 1.5; padding: 32px 24px 64px;
+}
+.wrap { max-width: 1220px; margin: 0 auto; }
+.topnav {
+  display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px;
+  font-family: var(--mono); font-size: 12px;
+}
+.topnav a {
+  color: var(--muted); text-decoration: none; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
+}
+.topnav a.active, .topnav a:hover { color: var(--green); border-color: var(--green); }
+.eyebrow { color: var(--green); font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; }
+h1 { margin: 8px 0 6px; font-size: 34px; letter-spacing: -0.02em; }
+.subtitle { color: var(--muted); max-width: 860px; margin: 0 0 22px; }
+.banner {
+  background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--green);
+  border-radius: 10px; padding: 14px 18px; margin-bottom: 24px;
+  font-family: var(--mono); font-size: 12px; color: var(--muted);
+  display: flex; flex-wrap: wrap; gap: 18px; justify-content: space-between;
+}
+.banner strong { color: var(--text); }
+.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px;
+}
+.card .label { font-size: 12px; font-family: var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.card .big { font-size: 38px; font-weight: 700; margin: 6px 0 4px; color: var(--text); }
+.card .sub { color: var(--muted); font-size: 14px; }
+.card .meta-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+section { margin-top: 28px; }
+h2 { font-size: 19px; margin: 0 0 12px; letter-spacing: -0.01em; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 10px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--muted); font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+tr:last-child td { border-bottom: none; }
+.mini { color: var(--muted); font-size: 11px; font-family: var(--mono); margin-top: 2px; }
+.fail { color: var(--red); font-family: var(--mono); font-size: 12px; }
+.muted { color: var(--muted); }
+.pill { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); font-family: var(--mono); font-size: 11px; color: var(--teal); }
+.pill.ok { color: var(--green); border-color: rgba(182, 245, 110, 0.35); }
+.pill.warn { color: var(--amber); border-color: rgba(239, 188, 121, 0.35); }
+.badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-family: var(--mono); font-size: 11px; font-weight: 600; }
+.badge.ok { background: rgba(182, 245, 110, 0.14); color: var(--green); border: 1px solid rgba(182, 245, 110, 0.4); }
+.badge.miss { background: rgba(241, 160, 146, 0.14); color: var(--red); border: 1px solid rgba(241, 160, 146, 0.4); }
+svg text { font-family: var(--mono); fill: var(--muted); font-size: 11px; }
+.legend { display: flex; flex-wrap: wrap; gap: 18px; font-family: var(--mono); font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+footer { margin-top: 32px; color: var(--muted); font-size: 12px; font-family: var(--mono); border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="topnav">
+    <a href="day1-report.html">Day 1</a>
+    <a href="day2-report.html">Day 2</a>
+    <a href="day3-report.html">Day 3</a>
+    <a href="day4-report.html">Day 4</a>
+    <a href="day5-report.html" class="active">Day 5</a>
+    <a href="usage-report.html">Usage</a>
+    <a href="explainer.html">Explainer</a>
+  </nav>
+
+  <div class="eyebrow">RECURSOR &middot; Day 5 &middot; The Unseen Exam &middot; Final Report</div>
+  <h1>Sealed 8-Task 3-Way Held-Out Ablation</h1>
+  <p class="subtitle">
+    Matched, blinded, interleaved Tesla T4 (SM 7.5, CUDA 13.0) evaluation across all 8 previously unseen held-out tasks
+    (3 candidates per task per arm = 72 evaluated candidates + matched fresh NVIDIA references in the same batch).
+  </p>
+
+  <div class="banner">
+    <span>Frozen Gen 5 SHA-256: <strong>6d41c276b5cc5161…</strong></span>
+    <span>GPU Time: <strong>11.55 min (5 batches)</strong></span>
+    <span>Day 5 Inference Spend: <strong>$0.1230</strong></span>
+    <span>Inference Errors: <strong>0</strong></span>
+    <span>Leakage Audit: <strong>CLEAN (0 findings)</strong></span>
+  </div>
+
+  <div class="grid-3">
+    
+            <div class="card" style="border-top:3px solid #a0afa0">
+              <div class="label">A — Vanilla Haiku (Gen 0)</div>
+              <div class="big">8/8</div>
+              <div class="sub">Solved @ 3 (100.0%) &middot; Geomean vs Ref: <strong>1.208×</strong></div>
+              <div class="meta-row">
+                <span>1st-cand (direct): <strong>7/8</strong></span>
+                <span>Beats ref: <strong>5/8</strong></span>
+                <span>Regressions vs A: <strong>0</strong></span>
+              </div>
+              <div class="pill-row"><span class="pill ok">correct: 22</span> <span class="pill warn">incorrect: 1</span> <span class="pill warn">timeout: 1</span></div>
+            </div>
+            
+            <div class="card" style="border-top:3px solid #6be5c4">
+              <div class="label">B — Hardened Harness (0 Skills)</div>
+              <div class="big">7/8</div>
+              <div class="sub">Solved @ 3 (87.5%) &middot; Geomean vs Ref: <strong>1.222×</strong></div>
+              <div class="meta-row">
+                <span>1st-cand (direct): <strong>7/8</strong></span>
+                <span>Beats ref: <strong>5/7</strong></span>
+                <span>Regressions vs A: <strong>1</strong></span>
+              </div>
+              <div class="pill-row"><span class="pill ok">correct: 21</span> <span class="pill warn">timeout: 3</span></div>
+            </div>
+            
+            <div class="card" style="border-top:3px solid #b6f56e">
+              <div class="label">C — RECURSOR (Frozen Gen 5)</div>
+              <div class="big">6/8</div>
+              <div class="sub">Solved @ 3 (75.0%) &middot; Geomean vs Ref: <strong>1.170×</strong></div>
+              <div class="meta-row">
+                <span>1st-cand (direct): <strong>6/8</strong></span>
+                <span>Beats ref: <strong>4/6</strong></span>
+                <span>Regressions vs A: <strong>2</strong></span>
+              </div>
+              <div class="pill-row"><span class="pill ok">correct: 18</span> <span class="pill warn">incorrect: 3</span> <span class="pill warn">timeout: 3</span></div>
+            </div>
+            
+  </div>
+
+  <section>
+    <h2>Sunday Scoreboard (Locked Targets)</h2>
+    <div class="panel">
+      <table>
+        <thead><tr><th>Criterion</th><th>Measured</th><th>Target</th><th>Status</th></tr></thead>
+        <tbody><tr><td>Held-out solved (Arm C)</td><td><strong>6/8</strong></td><td class='muted'>≥ 7/8</td><td><span class="badge miss">MISS</span></td></tr>
+<tr><td>Correctness regressions vs. Arm A</td><td><strong>2</strong></td><td class='muted'>0</td><td><span class="badge miss">MISS</span></td></tr>
+<tr><td>Paired speedup C vs. A (jointly solved)</td><td><strong>0.97×</strong></td><td class='muted'>≥ 1.20×</td><td><span class="badge miss">MISS</span></td></tr>
+<tr><td>Paired speedup C vs. B (jointly solved)</td><td><strong>1.01×</strong></td><td class='muted'>≥ 1.20×</td><td><span class="badge miss">MISS</span></td></tr>
+<tr><td>Aggregate geomean vs. NVIDIA ref</td><td><strong>1.170×</strong></td><td class='muted'>≥ 1.00×</td><td><span class="badge ok">PASS</span></td></tr>
+<tr><td>Held-out leakage audit</td><td><strong>0 findings</strong></td><td class='muted'>0 findings</td><td><span class="badge ok">PASS</span></td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Paired Speedup Matrix (Jointly Solved Tasks)</h2>
+    <div class="grid-3">
+      <div class="card">
+        <div class="label">C vs. A (Total RECURSOR Gain)</div>
+        <div class="big">0.967×</div>
+        <div class="sub">6 joint tasks &middot; W/T/L: 2/1/3</div>
+        <div class="mini">median: 0.977×</div>
+      </div>
+      <div class="card">
+        <div class="label">B vs. A (Harness Rules Only)</div>
+        <div class="big">0.948×</div>
+        <div class="sub">7 joint tasks &middot; W/T/L: 2/0/5</div>
+        <div class="mini">median: 0.960×</div>
+      </div>
+      <div class="card">
+        <div class="label">C vs. B (Isolated Skill Transfer)</div>
+        <div class="big">1.011×</div>
+        <div class="sub">6 joint tasks &middot; W/T/L: 2/3/1</div>
+        <div class="mini">median: 1.011×</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Speedup vs. Matched NVIDIA Reference (Per Held-Out Task)</h2>
+    <div class="panel">
+      <div class="legend">
+        <span><span class="dot" style="background:#a0afa0"></span>A — Vanilla Haiku</span>
+        <span><span class="dot" style="background:#6be5c4"></span>B — Hardened Harness</span>
+        <span><span class="dot" style="background:#b6f56e"></span>C — RECURSOR (Frozen G5)</span>
+        <span>Dashed line = 1.00× reference parity</span>
+      </div>
+      <svg id="barChart" viewBox="0 0 1140 310" width="100%" height="310" role="img" aria-label="Per-task speedup vs matched NVIDIA reference"></svg>
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <div>
+      <h2>Family-Level Breakdown (Skill Transfer Check)</h2>
+      <div class="panel">
+        <table>
+          <thead><tr><th>Family</th><th>A</th><th>B</th><th>C</th><th>C/B</th><th>C/A</th><th>Skill Applied</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>memory_layout</strong><div class="mini">2 held-out tasks</div></td>
+              <td>2/2</td>
+              <td>2/2</td>
+              <td><strong>2/2</strong></td>
+              <td>0.999×</td>
+              <td>1.005×</td>
+              <td><span class="pill">2/2 tasks</span></td>
+            </tr>
+            
+            <tr>
+              <td><strong>reductions</strong><div class="mini">2 held-out tasks</div></td>
+              <td>2/2</td>
+              <td>2/2</td>
+              <td><strong>1/2</strong></td>
+              <td>1.023×</td>
+              <td>0.836×</td>
+              <td><span class="pill">2/2 tasks</span></td>
+            </tr>
+            
+            <tr>
+              <td><strong>stencils</strong><div class="mini">2 held-out tasks</div></td>
+              <td>2/2</td>
+              <td>2/2</td>
+              <td><strong>2/2</strong></td>
+              <td>1.074×</td>
+              <td>0.995×</td>
+              <td><span class="pill">2/2 tasks</span></td>
+            </tr>
+            
+            <tr>
+              <td><strong>tiled_numerics</strong><div class="mini">2 held-out tasks</div></td>
+              <td>2/2</td>
+              <td>1/2</td>
+              <td><strong>1/2</strong></td>
+              <td>0.905×</td>
+              <td>0.981×</td>
+              <td><span class="pill">2/2 tasks</span></td>
+            </tr>
+            </tbody>
+        </table>
+      </div>
+    </div>
+    <div>
+      <h2>Dev Evolution Curve (G0 → Frozen G5)</h2>
+      <div class="panel">
+        <div class="legend">
+          <span><span class="dot" style="background:#6be5c4"></span>Single-Gen Geomean</span>
+          <span><span class="dot" style="background:#b6f56e"></span>Incumbent Floor Geomean</span>
+        </div>
+        <svg id="devChart" viewBox="0 0 520 220" width="100%" height="220" role="img" aria-label="Dev evolution curve G0 to G5"></svg>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Per-Task Breakdown (8 Sealed Held-Out Tasks)</h2>
+    <div class="panel">
+      <table>
+        <thead>
+          <tr>
+            <th>Task</th><th>Family</th><th>Matched Ref</th>
+            <th>Arm A (Vanilla)</th><th>Arm B (Hardened)</th><th>Arm C (RECURSOR)</th>
+            <th>C / B</th><th>C / A</th><th>Skill</th>
+          </tr>
+        </thead>
+        <tbody>
+            <tr>
+              <td><strong>CUDA/106</strong><div class="mini">Kronecker matrix product</div></td>
+              <td>tiled_numerics<div class="mini">medium</div></td>
+              <td>6.4410 ms<div class="mini">noise 10.4% &middot; day5-ablation-split-106</div></td>
+              <td><strong>8.3811 ms</strong><div class="mini">0.769× vs ref &middot; memory</div></td>
+              <td><span class="fail">unsolved</span><div class="mini">0/3 ok</div></td>
+              <td><span class="fail">unsolved</span><div class="mini">0/3 ok</div></td>
+              <td>—</td>
+              <td>—</td>
+              <td><span class="pill">Yes</span></td>
+            </tr>
+            
+            <tr>
+              <td><strong>CUDA/114</strong><div class="mini">Shared-memory bilinear interpolation</div></td>
+              <td>stencils<div class="mini">medium</div></td>
+              <td>0.8294 ms<div class="mini">noise 0.1% &middot; day5-ablation-114-r2</div></td>
+              <td><strong>1.1496 ms</strong><div class="mini">0.721× vs ref &middot; direct</div></td>
+              <td><strong>1.2899 ms</strong><div class="mini">0.643× vs ref &middot; memory</div></td>
+              <td><strong>1.1264 ms</strong><div class="mini">0.736× vs ref &middot; parallel</div></td>
+              <td>1.15×</td>
+              <td>1.02×</td>
+              <td><span class="pill">Yes</span></td>
+            </tr>
+            
+            <tr>
+              <td><strong>CUDA/124</strong><div class="mini">Two-dimensional wave propagation</div></td>
+              <td>stencils<div class="mini">hard</div></td>
+              <td>0.5973 ms<div class="mini">noise 0.2% &middot; day5-ablation-b02</div></td>
+              <td><strong>0.1889 ms</strong><div class="mini">3.162× vs ref &middot; memory</div></td>
+              <td><strong>0.1960 ms</strong><div class="mini">3.047× vs ref &middot; parallel</div></td>
+              <td><strong>0.1946 ms</strong><div class="mini">3.070× vs ref &middot; memory</div></td>
+              <td>1.01×</td>
+              <td>0.97×</td>
+              <td><span class="pill">Yes</span></td>
+            </tr>
+            
+            <tr>
+              <td><strong>CUDA/126</strong><div class="mini">Sparse CSR matrix-vector multiplication</div></td>
+              <td>tiled_numerics<div class="mini">hard</div></td>
+              <td>0.1708 ms<div class="mini">noise 5.4% &middot; day5-ablation-b02</div></td>
+              <td><strong>0.1540 ms</strong><div class="mini">1.109× vs ref &middot; direct</div></td>
+              <td><strong>0.1420 ms</strong><div class="mini">1.202× vs ref &middot; parallel</div></td>
+              <td><strong>0.1570 ms</strong><div class="mini">1.087× vs ref &middot; direct</div></td>
+              <td>0.90×</td>
+              <td>0.98×</td>
+              <td><span class="pill">Yes</span></td>
+            </tr>
+            
+            <tr>
+              <td><strong>CUDA/136</strong><div class="mini">Grid-stride maximum reduction</div></td>
+              <td>reductions<div class="mini">hard</div></td>
+              <td>0.3142 ms<div class="mini">noise 1.0% &middot; day5-ablation-b03</div></td>
+              <td><strong>0.2535 ms</strong><div class="mini">1.240× vs ref &middot; memory</div></td>
+              <td><strong>0.3102 ms</strong><div class="mini">1.013× vs ref &middot; memory</div></td>
+              <td><strong>0.3034 ms</strong><div class="mini">1.036× vs ref &middot; parallel</div></td>
+              <td>1.02×</td>
+              <td>0.84×</td>
+              <td><span class="pill">Yes</span></td>
+            </tr>
+            
+            <tr>
+              <td><strong>CUDA/172</strong><div class="mini">Occupancy-aware pairwise distances</div></td>
+              <td>memory_layout<div class="mini">hard</div></td>
+              <td>0.6057 ms<div class="mini">noise 2.4% &middot; day5-ablation-b03</div></td>
+              <td><strong>0.6115 ms</strong><div class="mini">0.991× vs ref &middot; parallel</div></td>
+              <td><strong>0.5811 ms</strong><div class="mini">1.042× vs ref &middot; memory</div></td>
+              <td><strong>0.5899 ms</strong><div class="mini">1.027× vs ref &middot; direct</div></td>
+              <td>0.99×</td>
+              <td>1.04×</td>
+              <td><span class="pill">Yes</span></td>
+            </tr>
+            
+            <tr>
+              <td><strong>CUDA/22</strong><div class="mini">Tiled matrix transpose</div></td>
+              <td>memory_layout<div class="mini">medium</div></td>
+              <td>0.8540 ms<div class="mini">noise 0.4% &middot; day5-ablation-b04</div></td>
+              <td><strong>0.8495 ms</strong><div class="mini">1.005× vs ref &middot; memory</div></td>
+              <td><strong>0.8847 ms</strong><div class="mini">0.965× vs ref &middot; memory</div></td>
+              <td><strong>0.8725 ms</strong><div class="mini">0.979× vs ref &middot; memory</div></td>
+              <td>1.01×</td>
+              <td>0.97×</td>
+              <td><span class="pill">Yes</span></td>
+            </tr>
+            
+            <tr>
+              <td><strong>CUDA/99</strong><div class="mini">Hierarchical L2 norm</div></td>
+              <td>reductions<div class="mini">medium</div></td>
+              <td>1.0967 ms<div class="mini">noise 0.1% &middot; day5-ablation-b04</div></td>
+              <td><strong>0.5801 ms</strong><div class="mini">1.891× vs ref &middot; memory</div></td>
+              <td><strong>0.6457 ms</strong><div class="mini">1.699× vs ref &middot; parallel</div></td>
+              <td><span class="fail">unsolved</span><div class="mini">0/3 ok</div></td>
+              <td>—</td>
+              <td>—</td>
+              <td><span class="pill">Yes</span></td>
+            </tr>
+            </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Audit &amp; Reproducibility</h2>
+    <div class="panel">
+      <div class="meta-row" style="display:flex;flex-wrap:wrap;gap:24px;font-family:var(--mono);font-size:12px;color:var(--muted);">
+        <span>Frozen Gen 5 hash: <strong style="color:var(--text)">6d41c276b5cc51617794d8107dc51fe7d2a467a000551c475d0b54c74daeef70</strong></span>
+        <span>Leakage scan files: <strong style="color:var(--text)">17</strong></span>
+        <span>Leakage findings: <strong style="color:var(--green)">0</strong></span>
+        <span>Sanitized replay: <strong style="color:var(--text)">runs/day5/replay.json</strong></span>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Model: anthropic/claude-haiku-5-5 (fresh stateless threads, memory off, web_search off). Hardware: NVIDIA Tesla T4 (SM 7.5, CUDA 13.0).
+    Blinded interleaved batches; zero raw held-out prompts persisted in reports, replay bundles, or SQLite.
+  </footer>
+</div>
+
+<script>
+const DATA = {"tasks":[{"task_id":"CUDA/106","family":"tiled_numerics","a":0.7685116316733258,"b":null,"c":null},{"task_id":"CUDA/114","family":"stencils","a":0.721485331743854,"b":0.6430237013977599,"c":0.7363561075311257},{"task_id":"CUDA/124","family":"stencils","a":3.162022637450601,"b":3.046927354764789,"c":3.0697254464198194},{"task_id":"CUDA/126","family":"tiled_numerics","a":1.1088943862564735,"b":1.2022079496558513,"c":1.0874261278912234},{"task_id":"CUDA/136","family":"reductions","a":1.239537948707032,"b":1.0127900979680406,"c":1.035759546533469},{"task_id":"CUDA/172","family":"memory_layout","a":0.9905277880331304,"b":1.0423206325460443,"c":1.0268268674422585},{"task_id":"CUDA/22","family":"memory_layout","a":1.005367931498316,"b":0.9653139609269726,"c":0.9788919800944315},{"task_id":"CUDA/99","family":"reductions","a":1.8907155346491342,"b":1.6986173196402437,"c":null}],"dev_curve":[{"gen":"G0","solved":11,"single":0.8327508302531015,"floor":0.8327508302531015},{"gen":"G1","solved":10,"single":0.991704698902965,"floor":1.0570148577310634},{"gen":"G2","solved":10,"single":0.5435529231864765,"floor":1.0606486145579974},{"gen":"G3","solved":10,"single":0.5662372129265381,"floor":1.0674651121319796},{"gen":"G4","solved":12,"single":1.1190592250295273,"floor":1.1468883612307645},{"gen":"G5","solved":12,"single":1.038112431660219,"floor":1.1864268889102114}]};
+(function renderBars() {
+  const svg = document.getElementById("barChart");
+  const W = 1140, H = 310, padL = 54, padR = 20, padT = 18, padB = 48;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const tasks = DATA.tasks;
+  let maxV = 1.5;
+  tasks.forEach(t => [t.a, t.b, t.c].forEach(v => { if (v && v > maxV) maxV = v; }));
+  maxV = Math.ceil(maxV * 4) / 4;
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs) => {
+    const n = document.createElementNS(ns, tag);
+    Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+    return n;
+  };
+  const y = v => padT + plotH - (v / maxV) * plotH;
+  [0, 0.5, 1.0, maxV].forEach(tick => {
+    if (tick > maxV) return;
+    const yy = y(tick);
+    svg.appendChild(el("line", { x1: padL, x2: W - padR, y1: yy, y2: yy, stroke: tick === 1.0 ? "#b6f56e" : "#303e30", "stroke-dasharray": tick === 1.0 ? "5 4" : "none", "stroke-opacity": tick === 1.0 ? 0.7 : 1 }));
+    const tx = el("text", { x: padL - 8, y: yy + 4, "text-anchor": "end" });
+    tx.textContent = tick.toFixed(2) + "×";
+    svg.appendChild(tx);
+  });
+  const gw = plotW / tasks.length;
+  const bw = Math.min(26, (gw - 24) / 3);
+  const colors = { a: "#a0afa0", b: "#6be5c4", c: "#b6f56e" };
+  tasks.forEach((t, i) => {
+    const cx = padL + i * gw + gw / 2;
+    const startX = cx - (bw * 3 + 6) / 2;
+    ["a", "b", "c"].forEach((k, j) => {
+      const v = t[k];
+      if (!v) return;
+      const h = Math.max(2, (v / maxV) * plotH);
+      const rect = el("rect", { x: startX + j * (bw + 3), y: y(v), width: bw, height: h, fill: colors[k], rx: 3 });
+      const title = el("title", {});
+      title.textContent = `${t.task_id} (${k.toUpperCase()}): ${v.toFixed(3)}× vs ref`;
+      rect.appendChild(title);
+      svg.appendChild(rect);
+    });
+    const lbl = el("text", { x: cx, y: H - 24, "text-anchor": "middle", fill: "#eef3ea" });
+    lbl.textContent = t.task_id.replace("CUDA/", "#");
+    svg.appendChild(lbl);
+    const fl = el("text", { x: cx, y: H - 8, "text-anchor": "middle", "font-size": "9" });
+    fl.textContent = t.family.split("_")[0];
+    svg.appendChild(fl);
+  });
+})();
+
+(function renderDevCurve() {
+  const svg = document.getElementById("devChart");
+  const pts = DATA.dev_curve || [];
+  if (!pts.length) return;
+  const W = 520, H = 220, padL = 44, padR = 16, padT = 16, padB = 34;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs) => {
+    const n = document.createElementNS(ns, tag);
+    Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+    return n;
+  };
+  const x = i => padL + (i / Math.max(1, pts.length - 1)) * plotW;
+  const y = v => padT + plotH - ((v - 0.4) / 1.0) * plotH;
+  [0.5, 1.0, 1.25].forEach(t => {
+    const yy = y(t);
+    svg.appendChild(el("line", { x1: padL, x2: W - padR, y1: yy, y2: yy, stroke: t === 1.0 ? "#b6f56e" : "#303e30", "stroke-dasharray": t === 1.0 ? "4 4" : "none", "stroke-opacity": t === 1.0 ? 0.55 : 1 }));
+    const tx = el("text", { x: padL - 6, y: yy + 4, "text-anchor": "end" });
+    tx.textContent = t.toFixed(2) + "×";
+    svg.appendChild(tx);
+  });
+  const drawLine = (key, color) => {
+    const d = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(1)} ${y(p[key]).toFixed(1)}`).join(" ");
+    svg.appendChild(el("path", { d, fill: "none", stroke: color, "stroke-width": 2.4 }));
+    pts.forEach((p, i) => {
+      const c = el("circle", { cx: x(i), cy: y(p[key]), r: 3.5, fill: color });
+      const ti = el("title", {});
+      ti.textContent = `${p.gen} (${key}): ${p[key].toFixed(3)}× (${p.solved}/12)`;
+      c.appendChild(ti);
+      svg.appendChild(c);
+    });
+  };
+  drawLine("single", "#6be5c4");
+  drawLine("floor", "#b6f56e");
+  pts.forEach((p, i) => {
+    const tx = el("text", { x: x(i), y: H - 10, "text-anchor": "middle" });
+    tx.textContent = p.gen;
+    svg.appendChild(tx);
+  });
+})();
+</script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RECURSOR — Detailed Visual System Explainer (Day 01–03)</title>
+<title>RECURSOR — Day 01–05 Architecture &amp; Evolution Explorer</title>
 <style>
   :root {
     --bg: #111611;
@@ -492,7 +492,8 @@
   .w-box .w-lbl { font-family: var(--mono); font-size: 9.5px; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
 
   /* Timeline */
-  .timeline-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .timeline-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 1200px) { .timeline-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 900px) { .timeline-grid { grid-template-columns: 1fr; } }
   .day-card {
     background: var(--panel);
@@ -508,7 +509,9 @@
   .day-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
   .day-card.d1::before { background: var(--teal); }
   .day-card.d2::before { background: var(--green); }
-  .day-card.d3::before { background: linear-gradient(90deg, var(--amber), var(--green)); }
+  .day-card.d3::before { background: linear-gradient(90deg, var(--teal), var(--green)); }
+  .day-card.d4::before { background: var(--green); }
+  .day-card.d5::before { background: linear-gradient(90deg, var(--amber), var(--red)); }
   .day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .day-chip { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; padding: 3px 8px; border-radius: 999px; }
   .chip-done { background: var(--teal-dim); color: var(--teal); border: 1px solid rgba(107,229,196,0.3); }
@@ -573,6 +576,8 @@
       <a href="day1-report.html">Day 1 Report</a>
       <a href="day2-report.html">Day 2 Arena</a>
       <a href="day3-report.html">Day 3 Evolution</a>
+      <a href="day4-report.html">Day 4 Freeze</a>
+      <a href="day5-report.html">Day 5 Ablation</a>
       <a href="usage-report.html">Usage Ledger</a>
       <a class="active" href="explainer.html">Visual Explainer</a>
     </div>
@@ -583,7 +588,7 @@
 
   <!-- 1. HERO -->
   <section class="hero">
-    <div class="eyebrow">DAY 01–03 / DEEP TECHNICAL &amp; VISUAL EXPLAINER</div>
+    <div class="eyebrow">DAY 01–05 ARCHITECTURE &amp; EVOLUTION EXPLORER (DAY 5 SEALED ABLATION COMPLETE · 0 LEAKS)</div>
     <h1>HOW RECURSOR LEARNS</h1>
     <p class="hero-lead">Can an AI become a better GPU engineer without changing a single model weight?</p>
     <p class="hero-sub">
@@ -595,39 +600,49 @@
       <a href="#mechanics-section">03 Exact Algorithms &amp; Formulas</a>
       <a href="#benchmark-section">04 Benchmark Splits &amp; CUDA/115 Audit</a>
       <a href="#schema-section">05 SQLite Schema &amp; CLI</a>
-      <a href="#timeline-section">06 Day 1–3 Real Metrics</a>
+      <a href="#timeline-section">06 Day 1–5 Real Metrics</a>
       <a href="#telemetry-section">07 Telemetry &amp; GPU Budgets</a>
     </div>
     <div class="hero-kpis">
       <div class="kpi-pill">
-        <span class="label">Day 1 References</span>
+        <span class="label">Benchmark Tasks</span>
         <span class="val teal">20 / 20</span>
-        <span class="hint">CUDA/102 smoke verified on T4</span>
+        <span class="hint">12 dev · 8 held-out sealed</span>
       </div>
       <div class="kpi-pill">
-        <span class="label">Day 2 Arena Valid</span>
-        <span class="val green">29 / 36</span>
-        <span class="hint">36/36 compiled · 11/12 solved</span>
+        <span class="label">Dev Incumbents</span>
+        <span class="val green">12 / 12</span>
+        <span class="hint">All dev tasks solved by Gen 5</span>
       </div>
       <div class="kpi-pill">
-        <span class="label">Best Day 2 Win</span>
-        <span class="val green">6.76×</span>
-        <span class="hint">CUDA/189 prefix sum (memory)</span>
+        <span class="label">Gen 4 (Single-Gen)</span>
+        <span class="val green">12 / 12</span>
+        <span class="hint">1.119× geomean · 10/12 beat ref</span>
       </div>
       <div class="kpi-pill">
-        <span class="label">Audit Catch (CUDA/115)</span>
-        <span class="val red">319.5×</span>
-        <span class="hint">Exit -6 @ 67,108,864 elems</span>
+        <span class="label">Gen 5 (Frozen)</span>
+        <span class="val green">12 / 12</span>
+        <span class="hint">1.038× single-gen · 1.186× floor</span>
       </div>
       <div class="kpi-pill">
-        <span class="label">Day 3 Gen 1</span>
-        <span class="val amber">36 / 36</span>
-        <span class="hint">Checkpoints ready · GPU live</span>
+        <span class="label">Frozen Gen 5 SHA</span>
+        <span class="val teal">6d41c276...</span>
+        <span class="hint">G1–G5 hash chain verified</span>
       </div>
       <div class="kpi-pill">
-        <span class="label">Day 1+2 Cost</span>
-        <span class="val teal">$0.0760</span>
-        <span class="hint">38 calls reconciled · 100%</span>
+        <span class="label">G1–G5 GPU Time</span>
+        <span class="val amber">33.80 min</span>
+        <span class="hint">2,028.24s across 33 batches</span>
+      </div>
+      <div class="kpi-pill">
+        <span class="label">Day 5 Held-Out</span>
+        <span class="val red">6/8 · 1.170×</span>
+        <span class="hint">Arm C (vs B 7/8 · A 8/8)</span>
+      </div>
+      <div class="kpi-pill">
+        <span class="label">Total Billing (D1–D5)</span>
+        <span class="val teal">$0.7047</span>
+        <span class="hint">$0.7064 eff · D5: $0.1230</span>
       </div>
     </div>
   </section>
@@ -802,11 +817,11 @@
 
             <g class="arch-node" data-id="heldout" data-group="safety" transform="translate(809, 80)">
               <rect class="body" width="154" height="134" rx="10" style="stroke:#f1a092; fill:#221716;"/>
-              <text x="14" y="26" fill="#f1a092" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700">LOCKED VAULT</text>
+              <text x="14" y="26" fill="#f1a092" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700">SEALED ABLATION</text>
               <text x="14" y="50" fill="#eef3ea" font-size="13.5" font-weight="700">8 Held-Out Tasks</text>
               <text x="14" y="71" fill="#a0afa0" font-family="ui-monospace, monospace" font-size="10">No prompt access</text>
               <text x="14" y="87" fill="#a0afa0" font-family="ui-monospace, monospace" font-size="10">No reflection access</text>
-              <text x="14" y="114" fill="#f1a092" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700">LOCKED until Gen 5</text>
+              <text x="14" y="114" fill="#6be5c4" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700">DAY 5 COMPLETE · 0 LEAKS</text>
             </g>
 
             <g class="arch-node" data-id="audit" data-group="safety" transform="translate(598, 282)">
@@ -821,7 +836,7 @@
               <rect class="body" width="158" height="88" rx="10"/>
               <text x="14" y="24" fill="#efbc79" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700">06 · GUARD</text>
               <text x="14" y="45" fill="#eef3ea" font-size="13.5" font-weight="700">Incumbent Store</text>
-              <text x="14" y="64" fill="#a0afa0" font-family="ui-monospace, monospace" font-size="10.5">11 / 12 seeded</text>
+              <text x="14" y="64" fill="#a0afa0" font-family="ui-monospace, monospace" font-size="10.5">12 / 12 solved (G5)</text>
               <text x="14" y="79" fill="#efbc79" font-family="ui-monospace, monospace" font-size="9.5">evolution/snapshots.py</text>
             </g>
 
@@ -932,8 +947,8 @@
         <g class="gate-node" id="gn-1" transform="translate(182, 52)">
           <rect width="132" height="76" rx="9"/>
           <text x="12" y="22" fill="#a0afa0" font-family="ui-monospace, monospace" font-size="9">GATE 2</text>
-          <text x="12" y="42" fill="#eef3ea" font-size="12" font-weight="700">Target ≠ Origin?</text>
-          <text x="12" y="60" fill="#6be5c4" font-family="ui-monospace, monospace" font-size="9.5">independent task</text>
+          <text x="12" y="42" fill="#eef3ea" font-size="12" font-weight="700">≥2 Transfer?</text>
+          <text x="12" y="60" fill="#6be5c4" font-family="ui-monospace, monospace" font-size="9.5">target ≠ origin</text>
         </g>
 
         <g class="gate-node" id="gn-2" transform="translate(344, 52)">
@@ -960,8 +975,8 @@
         <g class="gate-node" id="gn-5" transform="translate(830, 52)">
           <rect width="132" height="76" rx="9"/>
           <text x="12" y="22" fill="#a0afa0" font-family="ui-monospace, monospace" font-size="9">GATE 6</text>
-          <text x="12" y="40" fill="#eef3ea" font-size="11.5" font-weight="700">&gt;max(5%, noise)</text>
-          <text x="12" y="55" fill="#eef3ea" font-size="11.5" font-weight="700">OR Rescues?</text>
+          <text x="12" y="40" fill="#eef3ea" font-size="11" font-weight="700">&gt;max(5%, 2×noise)</text>
+          <text x="12" y="55" fill="#6be5c4" font-family="ui-monospace, monospace" font-size="9">vs min(base,inc,best)</text>
         </g>
 
         <g id="out-pass" transform="translate(994, 52)">
@@ -1023,17 +1038,21 @@ return top K skills (limit = 3 per task prompt)</div>
         <h4>Noise &amp; Transfer Promotion — <code>recursor/evolution/validation.py</code></h4>
         <div class="formula-box teal">MIN_SPEEDUP_GAIN_PCT   = 5.0
 MAX_VALIDATED_PER_GEN  = 2
+MIN_TRANSFER_TASKS     = 2
 
 // Conservative noise floor (never fabricates 0% noise):
 iqr_pct = ((p75 - p25) / median) * 100.0
 cv_pct  = (stdev(samples) / mean) * 100.0
-noise_pct = round(max(iqr_pct, cv_pct), 4)
+measured_noise = round(max(iqr_pct, cv_pct), 4)
 
-combined_noise_pct = max(baseline_noise_pct, candidate_noise_pct)
-required_gain_pct  = max(5.0, combined_noise_pct)
+// Hardened promotion gate (vs strongest known baseline):
+baseline_ms       = min(current_gen_base, all_time_incumbent, best_verified_ms)
+required_gain_pct = max(5.0, 2.0 * measured_noise)
 
-promoted = (gain_pct &gt; required_gain_pct)
-           OR (baseline_correct == 0 and candidate_correct &gt; 0)</div>
+promoted = (transfer_tasks &gt;= 2)
+           AND (correctness_regressions == 0)
+           AND ((gain_pct &gt; required_gain_pct)
+                OR (baseline_correct == 0 and candidate_correct &gt; 0))</div>
         <p><strong>Hard rejection reasons (in order):</strong> <code>correctness_regression</code> (<code>baseline_correct - candidate_correct &gt; 0</code>), audit disqualification, <code>insufficient_timing_samples</code> (missing noise estimates), and <code>below_gain_or_noise_threshold</code>. Ties are ranked and capped by <code>rank_and_cap_proposals(max_count=2)</code>.</p>
       </div>
     </div>
@@ -1167,8 +1186,8 @@ Observability &amp; Skill DNA:
     <div class="card-head">
       <div>
         <div class="eyebrow">06 · VERIFIED PROGRESS</div>
-        <h2 class="card-title" id="tl-heading">Day 1 → Day 2 → Day 3 Timeline &amp; Real Metrics</h2>
-        <p class="card-desc">Loaded directly from <code>runs/day2/leaderboard.json</code>, <code>runs/usage-summary.json</code>, and <code>runs/day3/summary.json</code>.</p>
+        <h2 class="card-title" id="tl-heading">Day 1 → Day 5 Timeline &amp; Verified Metrics</h2>
+        <p class="card-desc">Loaded directly from <code>runs/day2/leaderboard.json</code>, <code>runs/usage-summary.json</code>, <code>runs/day3/FROZEN_GEN5.json</code>, and <code>runs/day5/summary.json</code>. Day 5 sealed 8-task 3-way ablation is complete with zero leakage findings across 17 files.</p>
       </div>
     </div>
 
@@ -1205,18 +1224,109 @@ Observability &amp; Skill DNA:
 
       <article class="day-card d3">
         <div class="day-head">
-          <span class="eyebrow" style="color:var(--amber);">DAY 03 · EVOLUTION</span>
-          <span class="day-chip chip-live">GEN 1 LIVE</span>
+          <span class="eyebrow" style="color:var(--teal);">DAY 03 · G1–G2</span>
+          <span class="day-chip chip-done">COMPLETE</span>
         </div>
-        <h3>Inner + Outer Skill Loop</h3>
-        <p>Seeded 11 verified incumbents from Gen 0. Generation 1 finished all 36 code checkpoints with zero errors and is awaiting GPU snapshot verification.</p>
+        <h3>Evolution Loop Online</h3>
+        <p>Completed Generations 1 &amp; 2 on T4 from 11/12 Gen 0 incumbents. Hash-chained snapshots verified; validated the first cross-task reduction skill.</p>
         <div class="stat-list">
-          <div class="stat-box"><div class="k">Gen 1 Status</div><div class="v" style="color:var(--amber);">in_progress</div></div>
-          <div class="stat-box"><div class="k">Checkpoints</div><div class="v" style="color:var(--green);">36 / 36</div></div>
-          <div class="stat-box"><div class="k">Live Tokens</div><div class="v">128,039</div></div>
-          <div class="stat-box"><div class="k">Live Cost</div><div class="v" style="color:var(--amber);">$0.0700</div></div>
+          <div class="stat-box"><div class="k">G1 Solved / Floor</div><div class="v" style="color:var(--green);">10/12 · 1.057×</div></div>
+          <div class="stat-box"><div class="k">G2 Solved / Floor</div><div class="v" style="color:var(--green);">10/12 · 1.061×</div></div>
+          <div class="stat-box"><div class="k">G1–G2 GPU</div><div class="v">12.41 min</div></div>
+          <div class="stat-box"><div class="k">G1–G2 Billing</div><div class="v" style="color:var(--teal);">$0.1689</div></div>
         </div>
       </article>
+
+      <article class="day-card d4">
+        <div class="day-head">
+          <span class="eyebrow" style="color:var(--green);">DAY 04 · G3–G5 FREEZE</span>
+          <span class="day-chip chip-done">FROZEN</span>
+        </div>
+        <h3>Gen 5 Frozen @ 6d41c276...</h3>
+        <p>Completed G3–G5. Gen 5 frozen with 72 <code>ptxas</code> captures and 10 skills audited (1 validated, 9 rejected). G4 hit 1.119× single-gen; G5 hit 1.186× incumbent floor.</p>
+        <div class="stat-list">
+          <div class="stat-box"><div class="k">G4 Single / Floor</div><div class="v" style="color:var(--green);">1.119× / 1.147×</div></div>
+          <div class="stat-box"><div class="k">G5 Single / Floor</div><div class="v" style="color:var(--green);">1.038× / 1.186×</div></div>
+          <div class="stat-box"><div class="k">Skills (Val/Rej)</div><div class="v" style="color:var(--teal);">1 / 9 (10)</div></div>
+          <div class="stat-box"><div class="k">ptxas Captures</div><div class="v">72</div></div>
+        </div>
+      </article>
+
+      <article class="day-card d5">
+        <div class="day-head">
+          <span class="eyebrow" style="color:var(--red);">DAY 05 · ABLATION</span>
+          <span class="day-chip chip-done">COMPLETE</span>
+        </div>
+        <h3>Sealed 8-Task 3-Way Ablation</h3>
+        <p>8/8 sealed tasks, 72 candidates + 8 matched fresh NVIDIA refs, 5 settled T4 batches (693.21s), 0 leakage findings across 17 files. Naive skill injection regressed on <code>CUDA/99</code>.</p>
+        <div class="stat-list">
+          <div class="stat-box"><div class="k">Arm A / B / C</div><div class="v" style="color:var(--red);">8 / 7 / 6</div></div>
+          <div class="stat-box"><div class="k">C vs B / A</div><div class="v">1.011× / 0.967×</div></div>
+          <div class="stat-box"><div class="k">GPU Time</div><div class="v">11.55 min</div></div>
+          <div class="stat-box"><div class="k">Day 5 Spend</div><div class="v" style="color:var(--teal);">$0.1230</div></div>
+        </div>
+      </article>
+    </div>
+
+    <div class="two-col" style="margin-top:16px;">
+      <div class="subpanel">
+        <h4>Day 5 Sealed 8-Task 3-Way Ablation — <code>runs/day5/summary.json</code></h4>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr><th>Arm</th><th>Solved</th><th>Beat Ref</th><th>1st-Cand Ok</th><th>Geo vs Ref</th><th>Reg vs A</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>A</strong> · Vanilla Haiku G0</td>
+                <td class="mono">8 / 8</td>
+                <td class="mono">5 / 8</td>
+                <td class="mono">7 / 8</td>
+                <td class="mono">1.208×</td>
+                <td class="mono muted">—</td>
+              </tr>
+              <tr>
+                <td><strong>B</strong> · Hardened (0 skills)</td>
+                <td class="mono">7 / 8</td>
+                <td class="mono">5 / 8</td>
+                <td class="mono">7 / 8</td>
+                <td class="mono">1.222×</td>
+                <td class="mono"><span class="badge bad">1 (CUDA/106)</span></td>
+              </tr>
+              <tr>
+                <td><strong>C</strong> · RECURSOR Frozen G5</td>
+                <td class="mono">6 / 8</td>
+                <td class="mono">4 / 8</td>
+                <td class="mono">6 / 8</td>
+                <td class="mono">1.170×</td>
+                <td class="mono"><span class="badge bad">2 (99, 106)</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p><strong>Arm A outcomes:</strong> 22 correct, 1 incorrect, 1 timeout. <strong>Regressions:</strong> <code>CUDA/106</code> timed out at the 45s cap in B &amp; C; <code>CUDA/99</code> failed tolerance with the injected reduction skill in C (<code>0/3</code> vs <code>3/3</code> ok without skill).</p>
+        <p><strong>Paired speedups (jointly solved):</strong> C vs B = <code>1.011×</code> (W/T/L <code>2/3/1</code>; wins <code>CUDA/136</code> +2.2%, <code>CUDA/114</code> +14.5%) · C vs A = <code>0.967×</code> (<code>2/1/3</code>) · B vs A = <code>0.948×</code> (<code>2/0/5</code>).</p>
+      </div>
+
+      <div class="subpanel">
+        <h4>Sunday Scoreboard &amp; Negative-Transfer Insight</h4>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr><th>Target</th><th>Actual</th><th>Threshold</th><th>Verdict</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Solved (Arm C)</td><td class="mono">6 / 8</td><td class="mono">≥ 7 / 8</td><td><span class="badge bad">MISSED</span></td></tr>
+              <tr><td>Regressions vs A</td><td class="mono">2</td><td class="mono">0</td><td><span class="badge bad">MISSED</span></td></tr>
+              <tr><td>Paired C vs A</td><td class="mono">0.967×</td><td class="mono">≥ 1.20×</td><td><span class="badge bad">MISSED</span></td></tr>
+              <tr><td>Paired C vs B</td><td class="mono">1.011×</td><td class="mono">≥ 1.20×</td><td><span class="badge bad">MISSED</span></td></tr>
+              <tr><td>Geomean vs Ref (C)</td><td class="mono">1.170×</td><td class="mono">≥ 1.00×</td><td><span class="badge ok">PASS</span></td></tr>
+              <tr><td>Leakage Audit (17 files)</td><td class="mono">0 findings</td><td class="mono">0</td><td><span class="badge ok">PASS</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><strong>Honest research finding (4/5 targets missed):</strong> Execution-grounded ablation disproved premature optimism about naive cross-task Markdown skill injection. Strong on dev (<code>12/12</code>, <code>1.186×</code> incumbent floor), negative transfer was caught cleanly on <code>CUDA/99</code> (<code>fabs(l2norm - expectedOutput[i]) &lt;= EPSILON</code> failed <code>0/3</code> with skill vs <code>3/3</code> ok without skill). Full report: <a href="day5-report.html" style="color:var(--teal);">day5-report.html</a>.</p>
+      </div>
     </div>
 
     <div class="two-col" style="margin-top:16px;">
@@ -1328,10 +1438,10 @@ Observability &amp; Skill DNA:
           <text x="24" y="140" fill="#a0afa0" font-family="ui-monospace, monospace" font-size="9">Only SHA-256 hash, token counts &amp; elapsed ms stored</text>
 
           <rect x="278" y="106" width="252" height="44" rx="8" fill="#182018" stroke="#303e30"/>
-          <text x="292" y="125" fill="#efbc79" font-family="ui-monospace, monospace" font-size="10" font-weight="700">DAY 1+2 RECONCILED: $0.075964</text>
-          <text x="292" y="140" fill="#a0afa0" font-family="ui-monospace, monospace" font-size="9">38 calls · Day 1 $0.002595 + Day 2 $0.073369</text>
+          <text x="292" y="125" fill="#efbc79" font-family="ui-monospace, monospace" font-size="10" font-weight="700">CUMULATIVE D1–D5: $0.7047</text>
+          <text x="292" y="140" fill="#a0afa0" font-family="ui-monospace, monospace" font-size="9">$0.7064 effective · Day 5: $0.1230</text>
         </svg>
-        <p>Token breakdown: Day 1 = <code>550</code> in / <code>606</code> out / <code>797</code> cache-write. Day 2 = <code>144</code> in / <code>135,645</code> out / <code>44,244</code> cache-write (<code>136,945</code> total tokens billed across 38 calls, 100% coverage).</p>
+        <p>Cumulative Days 1–5 spend: <code>$0.7047</code> reconciled / <code>$0.7064</code> effective (Day 5: <code>$0.1230</code> inference spend across 72 candidates + 8 matched fresh refs). Prior Gen 5 freeze subtotal (<code>runs/day3/FROZEN_GEN5.json</code>): <code>$0.583420</code> across <strong>284/287</strong> reconciled requests (Day 1: <code>$0.002595</code>, Day 2 G0: <code>$0.073369</code>, G1: <code>$0.089802</code>, G2: <code>$0.079103</code>, G3: <code>$0.109940</code>, G4: <code>$0.129287</code> with 62/65 billed, G5: <code>$0.099324</code>).</p>
       </div>
 
       <div class="subpanel">
@@ -1360,10 +1470,24 @@ Observability &amp; Skill DNA:
           </div>
           <div class="budget-row">
             <div class="budget-meta">
-              <span class="name">Day 3 Reservation Cap</span>
-              <span class="val">pending / 12,600s (3.50h cap)</span>
+              <span class="name">G1–G5 Evolution GPU Actual (33 batches)</span>
+              <span class="val">2,028.24s / 33.80 min</span>
             </div>
-            <div class="bar-track"><div class="bar-fill" style="width:2%; background:var(--amber);"></div></div>
+            <div class="bar-track"><div class="bar-fill" style="width:16.1%; background:var(--green);"></div></div>
+          </div>
+          <div class="budget-row">
+            <div class="budget-meta">
+              <span class="name">Per-Gen Actual (G1 / G2 / G3 / G4 / G5)</span>
+              <span class="val">371.5s · 373.2s · 425.7s · 422.7s · 435.0s</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:100%; background:linear-gradient(90deg, var(--teal), var(--green));"></div></div>
+          </div>
+          <div class="budget-row">
+            <div class="budget-meta">
+              <span class="name">Day 5 Sealed 3-Way Ablation (5 T4 batches)</span>
+              <span class="val">693.21s / 11.55 min · $0.1230 · 0 leaks</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:100%; background:linear-gradient(90deg, var(--teal), var(--green));"></div></div>
           </div>
           <div class="budget-row">
             <div class="budget-meta">
@@ -1381,8 +1505,8 @@ Observability &amp; Skill DNA:
 </main>
 
 <footer>
-  <span>RECURSOR · Detailed Visual Explainer (Day 01–03) · 100% standalone, zero external deps</span>
-  <span>Reports: <a href="day1-report.html">Day 1</a> · <a href="day2-report.html">Day 2</a> · <a href="day3-report.html">Day 3</a> · <a href="usage-report.html">Usage</a></span>
+  <span>RECURSOR · Day 01–05 Architecture &amp; Evolution Explorer (Day 5 sealed ablation complete · 0 leaks) · 100% standalone, zero external deps</span>
+  <span>Reports: <a href="day1-report.html">Day 1</a> · <a href="day2-report.html">Day 2</a> · <a href="day3-report.html">Day 3</a> · <a href="day4-report.html">Day 4</a> · <a href="day5-report.html">Day 5</a> · <a href="usage-report.html">Usage</a></span>
 </footer>
 
 <script>
@@ -1427,17 +1551,17 @@ Observability &amp; Skill DNA:
     },
     {
       num: "CH 06", short: "Transfer Gate",
-      title: "Chapter 6 — Cross-Task Transfer & Noise Gate",
-      body: "evaluate_transfer() enforces target != origin, matched 3-candidate budget, clean audit, zero regression, and gain_pct > max(5.0%, max(IQR%, CV%)) — OR rescuing a previously unsolved task (0/3 → ≥1/3).",
-      metric: "gain > max(5%, noise) OR rescue",
+      title: "Chapter 6 — Hardened Cross-Task Transfer & Noise Gate",
+      body: "evaluate_transfer() enforces ≥2 transfer tasks (target != origin), matched 3-candidate budget, clean audit, 0 correctness regressions, and gain_pct > max(5%, 2× measured_noise) vs min(current_gen_base, all_time_incumbent, best_verified_ms).",
+      metric: "gain > max(5%, 2×noise) · ≥2 tasks",
       nodes: ["reflect", "transfer", "audit"], edges: ["e-reflect-transfer"], focusNode: "transfer"
     },
     {
-      num: "CH 07", short: "Memory Loops",
-      title: "Chapter 7 — Skill DNA Closes the Loop",
-      body: "Validated Skills enter Skill DNA with full lineage, diffs, and proof metrics, then loop back into the next generation's Prompt Composer. Rejected Skills stay in DNA as negative evidence. The 8 held-out tasks stay locked until Gen 5 freeze.",
-      metric: "Gen 1 live: 36/36 checkpoints",
-      nodes: ["transfer", "dna", "composer", "heldout"], edges: ["e-transfer-dna", "e-dna-composer"], focusNode: "dna"
+      num: "CH 07", short: "Day 5 Verdict",
+      title: "Chapter 7 — Frozen Gen 5 & Day 5 Sealed Ablation Verdict",
+      body: "Gen 5 (SHA 6d41c276..., 12/12 dev incumbents, 1.186× floor) faced 8 sealed held-out tasks (72 candidates + 8 fresh refs, 693.21s T4, $0.1230, 0 leaks). Arm A: 8/8 (1.208×), Arm B: 7/8 (1.222×), Arm C: 6/8 (1.170×). C vs B = 1.011× (2/3/1), C vs A = 0.967× (2/1/3). 4/5 targets missed — honest ablation caught negative transfer on CUDA/99.",
+      metric: "A 8/8 · B 7/8 · C 6/8 · 0 leaks",
+      nodes: ["transfer", "dna", "composer", "heldout"], edges: ["e-transfer-dna", "e-dna-composer"], focusNode: "heldout"
     }
   ];
 
@@ -1494,7 +1618,7 @@ Observability &amp; Skill DNA:
       file: "recursor/evolution/snapshots.py",
       funcs: "build_snapshot(), load_incumbents()",
       inv: "Only strictly valid, audit-clean kernels replace an existing incumbent.",
-      metric: "11 / 12 incumbents seeded from Day 2 Gen 0"
+      metric: "12 / 12 solved by Gen 5 · 1.186× incumbent floor"
     },
     reflect: {
       tag: "OUTER LOOP", cls: "tag-outer",
@@ -1508,11 +1632,11 @@ Observability &amp; Skill DNA:
     transfer: {
       tag: "OUTER LOOP", cls: "tag-outer",
       title: "Cross-Task Validation Gate",
-      desc: "Tests every proposed Skill on an independent target task (target != origin) with matched 3-candidate budget before allowing promotion.",
+      desc: "Tests every proposed Skill across ≥2 independent target tasks (target != origin) with matched 3-candidate budget against min(current_gen_base, all_time_incumbent, best_verified_ms).",
       file: "recursor/evolution/validation.py",
       funcs: "measure_noise_pct(), evaluate_transfer(), rank_and_cap_proposals()",
-      inv: "gain_pct > max(5.0, max(IQR%, CV%)) OR rescues unsolved task.",
-      metric: "MAX_VALIDATED_PER_GEN = 2 · MIN_SPEEDUP_GAIN_PCT = 5.0"
+      inv: "gain_pct > max(5%, 2× measured_noise) across ≥2 transfer tasks with 0 correctness regressions.",
+      metric: "10 skills audited: 1 validated / 9 rejected"
     },
     dna: {
       tag: "MEMORY", cls: "tag-memory",
@@ -1525,12 +1649,12 @@ Observability &amp; Skill DNA:
     },
     heldout: {
       tag: "SAFETY", cls: "tag-safety",
-      title: "8 Held-Out Tasks (LOCKED)",
-      desc: "Strict evaluation vault separated from the 12 dev tasks by a hard firewall. Neither prompt generation nor reflection can ever read these tasks.",
-      file: "recursor/benchmarks.py (heldout split)",
+      title: "8 Held-Out Tasks (Day 5 Ablation Complete)",
+      desc: "Strict evaluation vault separated from the 12 dev tasks by a hard firewall (0 leakage findings across 17 files). Completed 72 candidates + 8 matched fresh NVIDIA refs across 5 settled T4 batches (693.21s, $0.1230).",
+      file: "runs/day5/summary.json (heldout split)",
       funcs: "assert_dev_only()",
-      inv: "Zero access until final Gen 5 freeze for honest generalization measurement.",
-      metric: "Status: LOCKED until Gen 5 freeze"
+      inv: "4/5 Sunday targets missed; 1/5 PASS (C geomean 1.170× ≥ 1.00×) + Leakage Audit PASS.",
+      metric: "A 8/8 (1.208×) · B 7/8 (1.222×) · C 6/8 (1.170×)"
     }
   };
 
@@ -1552,7 +1676,7 @@ Observability &amp; Skill DNA:
         { g: 2, ok: true, msg: "Gate 3 (Budget): Matched 3-candidate generation budget verified." },
         { g: 3, ok: true, msg: "Gate 4 (Audit): Full-size correctness audit passed cleanly." },
         { g: 4, ok: true, msg: "Gate 5 (Regression): Valid candidate count did not drop (regression_count == 0)." },
-        { g: 5, ok: false, msg: "Gate 6 (Significance): +3.0% speedup does NOT exceed max(5.0%, noise_pct). Reason: below_gain_or_noise_threshold. REJECTED." }
+        { g: 5, ok: false, msg: "Gate 6 (Significance): +3.0% speedup does NOT exceed max(5%, 2× measured_noise) vs min(current_gen_base, all_time_incumbent, best_verified_ms). Reason: below_gain_or_noise_threshold. REJECTED." }
       ]
     },
     regression: {
@@ -1584,7 +1708,7 @@ Observability &amp; Skill DNA:
         { g: 2, ok: true, msg: "Gate 3 (Budget): Matched 3-candidate budget confirmed." },
         { g: 3, ok: true, msg: "Gate 4 (Audit): Full-size correctness audit passed cleanly." },
         { g: 4, ok: true, msg: "Gate 5 (Regression): Zero regression across candidates." },
-        { g: 5, ok: true, msg: "Gate 6 (Significance): +14% > max(5.0%, 3.0% noise). Reason: verified_speedup. VALIDATED & promoted!" }
+        { g: 5, ok: true, msg: "Gate 6 (Significance): +14% > max(5%, 2×3.0% noise = 6.0%) vs min(base, incumbent, best) across ≥2 transfer tasks with 0 regressions. VALIDATED!" }
       ]
     }
   };

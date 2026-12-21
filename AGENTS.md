@@ -26,6 +26,14 @@ Day 1 and Day 2 are kept strictly separate (separate run IDs, manifests/checkpoi
   - `recursor/observability/ledger.py`: SQLite usage ledger, `inference_context`, and Day 1 / Day 2 historical checkpoint backfills.
   - `recursor/observability/billing.py`: Read-only Backboard billing usage client and conservative unique-match reconciliation.
   - `recursor/observability/reporting.py`: Usage/cost summarization (`runs/usage-summary.json`) and standalone `artifacts/usage-report.html` rendering.
+- **Ablation (`recursor/ablation/`) & Shared Theme**:
+  - `recursor/reporting_theme.py`: Shared dark-moss + electric-lime CSS tokens, escaping, and formatting helpers across Day 1–5 reports.
+  - `recursor/ablation/prompts.py`: Frozen Gen 5 verifier, sealed held-out prompt loader, and Arm A/B/C prompt composition.
+  - `recursor/ablation/generation.py`: Resumable, instrumented inference generation for the 3-way ablation (`day5-ablation`).
+  - `recursor/ablation/execution.py`: Blinded, deterministically interleaved Kaggle T4 batch packager and executor.
+  - `recursor/ablation/analysis.py`: Paired speedups, geomean vs. matched refs, leakage audit, and sanitized static replay export.
+  - `recursor/ablation/reporting.py`: Standalone `artifacts/day5-report.html` renderer.
+  - `recursor/ablation/orchestrator.py`: Resumable phase runner (`recursor ablate --phase {all,generate,gpu,report}`).
 
 ## CLI Contracts
 

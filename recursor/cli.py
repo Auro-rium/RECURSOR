@@ -1323,7 +1323,39 @@ def _build_parser() -> argparse.ArgumentParser:
     p_skills_dna.add_argument("--output", default=None, help="Optional path to write Skill DNA JSON")
     p_skills_dna.set_defaults(func=_cmd_skills_dna)
 
+    p_ablate = subparsers.add_parser("ablate", parents=[common], help="Run or resume Day 5 sealed 8-task 3-way held-out ablation")
+    p_ablate.add_argument("--phase", choices=("all", "generate", "gpu", "report"), default="all")
+    p_ablate.add_argument("--parallel", type=int, choices=(1, 2, 3, 4, 5, 6), default=3)
+    p_ablate.add_argument("--gpu-parallel", type=int, choices=(1, 2, 3, 4), default=2)
+    p_ablate.add_argument("--tasks-per-batch", type=int, default=2)
+    p_ablate.add_argument("--poll-seconds", type=float, default=15.0)
+    p_ablate.add_argument("--timeout", type=int, default=1200)
+    p_ablate.add_argument("--seed", type=int, default=20261221)
+    p_ablate.set_defaults(func=_cmd_ablate)
+
     return parser
+
+
+def _cmd_ablate(args: argparse.Namespace) -> int:
+    from recursor.ablation.orchestrator import run_ablation
+
+    root = Path(getattr(args, "root", None) or benchmarks.ROOT).resolve()
+    runs_dir = Path(getattr(args, "runs_dir", None) or (root / "runs")).resolve()
+    db_path = Path(getattr(args, "db", None) or (runs_dir / "recursor.sqlite")).resolve()
+    payload = run_ablation(
+        phase=args.phase,
+        root=root,
+        out_dir=runs_dir / "day5",
+        db_path=db_path,
+        parallel=args.parallel,
+        gpu_parallel=args.gpu_parallel,
+        tasks_per_batch=args.tasks_per_batch,
+        poll_seconds=args.poll_seconds,
+        timeout_seconds=args.timeout,
+        seed=args.seed,
+    )
+    _emit_json(payload)
+    return EXIT_OK
 
 
 def main(argv: Sequence[str] | None = None) -> int:
