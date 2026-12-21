@@ -40,6 +40,7 @@ from recursor.evolution.snapshots import (
 )
 from recursor.evolution.validation import (
     DEFAULT_TRANSFER_TASK_COUNT,
+    evaluate_multi_task_outcomes,
     evaluate_transfer,
     measure_noise_pct,
     rank_and_cap_proposals,
@@ -406,6 +407,7 @@ def generate_generation_candidates(
     explicit_skills: Sequence[Skill] | None = None,
     instruction_overrides: dict[str, str] | None = None,
     incumbents: dict[str, dict[str, Any]] | None = None,
+    incumbent_sources: dict[str, str] | None = None,
     case_prefix: str = "gen",
     stage: str = "evolution_generation",
     emit_event: bool = True,
@@ -454,6 +456,27 @@ def generate_generation_candidates(
                 if isinstance(incumbents, dict)
                 else None
             )
+            parent_source: str | None = None
+            if (
+                explicit_skills is None
+                and strategy == "parallel"
+                and isinstance(inc_summary, dict)
+                and isinstance(incumbent_sources, dict)
+            ):
+                med_ms = inc_summary.get("median_ms")
+                bv_ms = inc_summary.get("best_verified_ms")
+                use_bv = (
+                    _is_finite_positive(bv_ms)
+                    and (not _is_finite_positive(med_ms) or float(bv_ms) < float(med_ms))
+                    and inc_summary.get("best_verified_case_id") in incumbent_sources
+                )
+                pick_cid = (
+                    inc_summary.get("best_verified_case_id")
+                    if use_bv
+                    else inc_summary.get("case_id")
+                )
+                if isinstance(pick_cid, str) and pick_cid in incumbent_sources:
+                    parent_source = incumbent_sources[pick_cid]
             composed = compose_generation_prompt(
                 task_id,
                 strategy,
@@ -461,6 +484,7 @@ def generate_generation_candidates(
                 retrieved_skills=retrieved,
                 feedback_items=feedback_items,
                 instruction_override=override,
+                parent_source=parent_source,
                 incumbent_summary=inc_summary,
             )
             prompt = str(composed["prompt"])
@@ -651,6 +675,19 @@ def _normalize_candidate_row(
         row["noise_pct"] = round(float(noise_pct), 3)
     if timing is not None:
         row["timing"] = timing
+    ptxas = entry.get("ptxas") if isinstance(entry.get("ptxas"), dict) else None
+    if ptxas is None and isinstance(entry.get("compile_log"), str):
+        regs = [int(m.group(1)) for m in re.finditer(r"Used\s+(\d+)\s+registers", entry["compile_log"], re.I)]
+        smem = [int(m.group(1)) for m in re.finditer(r"(\d+)\s+bytes\s+smem", entry["compile_log"], re.I)]
+        spills = [(int(m.group(1)), int(m.group(2))) for m in re.finditer(r"(\d+)\s+bytes\s+spill\s+stores,\s*(\d+)\s+bytes\s+spill\s+loads", entry["compile_log"], re.I)]
+        if regs or smem or spills:
+            ptxas = {
+                "registers_per_thread": max(regs, default=0),
+                "smem_bytes": max(smem, default=0),
+                "spill_bytes": max((s[0] + s[1] for s in spills), default=0),
+            }
+    if ptxas is not None:
+        row["ptxas"] = ptxas
     return row
 
 
@@ -1381,8 +1418,10 @@ def _update_best_verified_ms(
         return incumbents
     tid_s = str(task_id)
     entry = dict(incumbents.get(tid_s) or {"task_id": tid_s})
-    current_best = entry.get("best_verified_ms")
-    if _is_finite_positive(current_best) and float(median_ms) >= float(current_best):
+    floor_vals = [
+        float(entry[k]) for k in ("best_verified_ms", "median_ms") if _is_finite_positive(entry.get(k))
+    ]
+    if floor_vals and float(median_ms) >= min(floor_vals):
         return incumbents
     entry["best_verified_ms"] = float(median_ms)
     if case_id:
@@ -1674,6 +1713,7 @@ def run_evolve(args: Any) -> int:
                             max_workers=parallel,
                             instruction_overrides=strategy_overrides,
                             incumbents=incumbents,
+                            incumbent_sources=source_by_case,
                         )
                         source_by_case.update(_update_candidate_sources(day3_dir, attempts))
                         gen_info["generated"] = sum(1 for a in attempts if a.get("status") == "generated")
@@ -1992,6 +2032,7 @@ def run_evolve(args: Any) -> int:
                                     origin_correct=origin_correct,
                                     candidate_audit_map=val_audit_map or None,
                                     incumbent_best_ms=inc_floor,
+                                    mutation_type=skill.mutation_type,
                                     matched_budget=True,
                                 )
                                 t_dict = t_decision.to_dict()
@@ -2025,9 +2066,7 @@ def run_evolve(args: Any) -> int:
                                     )
                                 target_decisions.append(t_dict)
 
-                            all_passed = bool(target_decisions) and all(
-                                bool(td.get("promoted")) for td in target_decisions
-                            )
+                            promoted_multi, multi_reason = evaluate_multi_task_outcomes(target_decisions)
                             primary_decision = dict(target_decisions[0])
                             primary_decision["target_task_ids"] = target_ids
                             primary_decision["target_decisions"] = target_decisions
@@ -2035,20 +2074,16 @@ def run_evolve(args: Any) -> int:
                             primary_decision["passed_transfer_tasks"] = sum(
                                 1 for td in target_decisions if td.get("promoted")
                             )
-                            if all_passed:
+                            if promoted_multi:
                                 primary_decision["promoted"] = True
                                 primary_decision["status"] = "validated"
-                                primary_decision["reason"] = "verified_multi_task_transfer"
+                                primary_decision["reason"] = multi_reason
                             else:
-                                first_fail = next(
-                                    (td for td in target_decisions if not td.get("promoted")),
-                                    primary_decision,
-                                )
                                 primary_decision["promoted"] = False
                                 primary_decision["status"] = "rejected"
-                                primary_decision["reason"] = first_fail.get("reason") or "failed_transfer_validation"
+                                primary_decision["reason"] = multi_reason
 
-                            new_status = "validated" if all_passed else "rejected"
+                            new_status = "validated" if promoted_multi else "rejected"
                             updated_skill = registry.update_status(
                                 skill.skill_id,
                                 new_status,

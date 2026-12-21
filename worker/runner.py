@@ -322,7 +322,37 @@ def prepare_build_argv(command: str | list[str], case_dir: Path) -> list[str]:
 
     if expect_path:
         raise ValueError("build command ends with flag expecting a path")
+    if not any(t.startswith(("--ptxas-options", "-Xptxas")) for t in argv[1:]):
+        argv.append("--ptxas-options=-v")
     return argv
+
+
+_PTXAS_REGS_RE = re.compile(r"Used\s+(\d+)\s+registers", re.IGNORECASE)
+_PTXAS_SMEM_RE = re.compile(r"(\d+)\s+bytes\s+smem", re.IGNORECASE)
+_PTXAS_SPILL_RE = re.compile(
+    r"(\d+)\s+bytes\s+spill\s+stores,\s*(\d+)\s+bytes\s+spill\s+loads",
+    re.IGNORECASE,
+)
+
+
+def parse_ptxas_info(compile_log: str) -> dict[str, int] | None:
+    """Parse max registers/thread, static smem bytes, and lmem spill bytes from ptxas -v output."""
+    if not compile_log:
+        return None
+    regs = [int(m.group(1)) for m in _PTXAS_REGS_RE.finditer(compile_log)]
+    smem = [int(m.group(1)) for m in _PTXAS_SMEM_RE.finditer(compile_log)]
+    spills = [(int(m.group(1)), int(m.group(2))) for m in _PTXAS_SPILL_RE.finditer(compile_log)]
+    if not regs and not smem and not spills:
+        return None
+    spill_stores = max((s[0] for s in spills), default=0)
+    spill_loads = max((s[1] for s in spills), default=0)
+    return {
+        "registers_per_thread": max(regs, default=0),
+        "smem_bytes": max(smem, default=0),
+        "spill_bytes": max((s[0] + s[1] for s in spills), default=0),
+        "spill_stores_bytes": spill_stores,
+        "spill_loads_bytes": spill_loads,
+    }
 
 
 def prepare_runner_argv(command: str | list[str]) -> list[str]:
@@ -577,6 +607,9 @@ def run_case(case: dict[str, Any], case_dir: Path) -> dict[str, Any]:
 
     result["compile_exit_code"] = compile_rc
     result["compile_log"] = compile_log
+    ptxas = parse_ptxas_info(compile_log)
+    if ptxas is not None:
+        result["ptxas"] = ptxas
     if compile_timed_out:
         result["status"] = "timeout"
         return finalize()

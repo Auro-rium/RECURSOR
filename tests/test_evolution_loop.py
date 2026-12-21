@@ -1161,6 +1161,173 @@ class Day3RegressionTests(unittest.TestCase):
             )
             self.assertEqual(_load_incumbents(day3_dir)["CUDA/90"]["best_verified_ms"], 0.1531)
 
+    def test_ptxas_telemetry_and_parallel_parent_source(self) -> None:
+        from recursor.evolution.orchestrator import _normalize_candidate_row
+        from recursor.evolution.prompts import compose_reflection_prompt
+
+        row = _normalize_candidate_row(
+            {
+                "case_id": "gen4-90-parallel",
+                "task_id": "CUDA/90",
+                "status": "correct",
+                "compile_log": (
+                    "ptxas info : Used 64 registers, 1024 bytes smem, "
+                    "4 bytes spill stores, 8 bytes spill loads"
+                ),
+            }
+        )
+        self.assertEqual(
+            row["ptxas"],
+            {"registers_per_thread": 64, "smem_bytes": 1024, "spill_bytes": 12},
+        )
+
+        rp = compose_reflection_prompt(
+            4,
+            [{"task_id": "CUDA/90", "solved": True, "candidates": [row]}],
+            valid_dev_task_ids=["CUDA/90"],
+        )
+        self.assertIn("registers_per_thread", rp["prompt"])
+        self.assertIn("spill_bytes", rp["prompt"])
+
+        captured: dict[str, dict[str, object]] = {}
+
+        class _FakeClient:
+            provider = PINNED_PROVIDER
+            model = PINNED_MODEL
+
+            def generate(self, prompt: str, **kwargs: object) -> dict[str, object]:
+                return {
+                    "source": "__global__ void k() {}",
+                    "status": "generated",
+                    "prompt_sha256": "x",
+                    "usage": {"total_tokens": 1},
+                }
+
+        def _fake_compose(task_id: str, strategy: str, **kwargs: object) -> dict[str, object]:
+            captured[strategy] = dict(kwargs)
+            return {"prompt": f"P-{strategy}", "prompt_sha256": f"h-{strategy}"}
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            day3_dir = root / "runs" / "day3"
+            gen_dir = day3_dir / "gen-4"
+            skills_dir = day3_dir / "skills"
+            skills_dir.mkdir(parents=True)
+            db_path = root / "runs" / "recursor.sqlite"
+            from recursor.storage import Store
+            from recursor.evolution.skills import SkillRegistry
+
+            with Store(db_path) as store:
+                store.create_run("r4", {})
+                with patch(
+                    "recursor.evolution.orchestrator.compose_generation_prompt",
+                    side_effect=_fake_compose,
+                ):
+                    generate_generation_candidates(
+                        root,
+                        day3_dir,
+                        gen_dir,
+                        4,
+                        [{"task_id": "CUDA/90", "family": "reductions", "tags": []}],
+                        _FakeClient(),
+                        SkillRegistry(skills_dir),
+                        store,
+                        run_id="r4",
+                        max_workers=1,
+                        incumbents={
+                            "CUDA/90": {
+                                "task_id": "CUDA/90",
+                                "case_id": "gen3-90-parallel",
+                                "median_ms": 0.1877,
+                                "best_verified_ms": 0.1499,
+                                "best_verified_case_id": "val-gen3-90-fast",
+                            }
+                        },
+                        incumbent_sources={
+                            "gen3-90-parallel": "// SLOWER_MAIN",
+                            "val-gen3-90-fast": "// FASTEST_VERIFIED",
+                        },
+                    )
+        self.assertIsNone(captured["direct"]["parent_source"])
+        self.assertIsNone(captured["memory"]["parent_source"])
+        self.assertEqual(captured["parallel"]["parent_source"], "// FASTEST_VERIFIED")
+
+    def test_instruction_origin_exempt_multitask_rule_and_best_verified_guard(self) -> None:
+        from recursor.evolution.orchestrator import _update_best_verified_ms
+        from recursor.evolution.validation import evaluate_multi_task_outcomes, evaluate_transfer
+
+        # 1) instruction mutation is exempt from origin_correct gate
+        def _cand(cid: str, med: float, status: str = "correct") -> dict[str, object]:
+            return {
+                "case_id": cid,
+                "status": status,
+                "median_ms": med,
+                "timing_samples_ms": [med] * 30,
+            }
+
+        dec_instr = evaluate_transfer(
+            {"candidates": [_cand("b1", 1.0), _cand("b2", 1.0), _cand("b3", 1.0)]},
+            {"candidates": [_cand("c1", 0.8), _cand("c2", 0.9), _cand("c3", 0.95)]},
+            origin_task_id="CUDA/115",
+            target_task_id="CUDA/121",
+            origin_correct=False,
+            mutation_type="instruction",
+        )
+        self.assertTrue(dec_instr.promoted)
+        self.assertEqual(dec_instr.reason, "verified_speedup")
+
+        dec_non_instr = evaluate_transfer(
+            {"candidates": [_cand("b1", 1.0), _cand("b2", 1.0), _cand("b3", 1.0)]},
+            {"candidates": [_cand("c1", 0.8), _cand("c2", 0.9), _cand("c3", 0.95)]},
+            origin_task_id="CUDA/115",
+            target_task_id="CUDA/121",
+            origin_correct=False,
+            mutation_type="refine",
+        )
+        self.assertFalse(dec_non_instr.promoted)
+        self.assertEqual(dec_non_instr.reason, "origin_not_correct")
+
+        # 2) Multi-task rule: 1 win + 1 within 2x noise passes; >2x noise or corr regression fails
+        ok, reason = evaluate_multi_task_outcomes(
+            [
+                {"promoted": False, "reason": "below_gain_or_noise_threshold", "regression_count": 0, "gain_pct": -10.8, "noise_pct": 11.53},
+                {"promoted": True, "reason": "verified_speedup", "regression_count": 0, "gain_pct": 25.2, "noise_pct": 1.1},
+            ]
+        )
+        self.assertTrue(ok)
+        self.assertEqual(reason, "verified_multi_task_transfer")
+
+        bad_lat, bad_lat_reason = evaluate_multi_task_outcomes(
+            [
+                {"promoted": False, "reason": "below_gain_or_noise_threshold", "regression_count": 0, "gain_pct": -25.0, "noise_pct": 10.0},
+                {"promoted": True, "reason": "verified_speedup", "regression_count": 0, "gain_pct": 25.2, "noise_pct": 1.1},
+            ]
+        )
+        self.assertFalse(bad_lat)
+        self.assertEqual(bad_lat_reason, "latency_regression_exceeds_noise")
+
+        bad_corr, bad_corr_reason = evaluate_multi_task_outcomes(
+            [
+                {"promoted": False, "reason": "correctness_regression", "regression_count": 1, "gain_pct": None, "noise_pct": 1.0},
+                {"promoted": True, "reason": "verified_speedup", "regression_count": 0, "gain_pct": 25.2, "noise_pct": 1.1},
+            ]
+        )
+        self.assertFalse(bad_corr)
+        self.assertEqual(bad_corr_reason, "correctness_regression")
+
+        # 3) _update_best_verified_ms ignores transfer runs slower than main-gen median_ms
+        with TemporaryDirectory() as tmp:
+            d3 = Path(tmp) / "day3"
+            d3.mkdir(parents=True)
+            (d3 / "incumbents.json").write_text(
+                json.dumps({"CUDA/121": {"task_id": "CUDA/121", "median_ms": 3.50, "generation": 1}}),
+                encoding="utf-8",
+            )
+            _update_best_verified_ms(d3, "CUDA/121", median_ms=29.85, case_id="val-slow", generation=3)
+            self.assertNotIn("best_verified_ms", _load_incumbents(d3)["CUDA/121"])
+            _update_best_verified_ms(d3, "CUDA/121", median_ms=2.80, case_id="val-fast", generation=4)
+            self.assertEqual(_load_incumbents(d3)["CUDA/121"]["best_verified_ms"], 2.80)
+
 
 if __name__ == "__main__":
     unittest.main()

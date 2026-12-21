@@ -240,12 +240,13 @@ def evaluate_transfer(
     noise_multiplier: float = NOISE_MULTIPLIER,
     incumbent_best_ms: float | None = None,
     incumbent_noise_pct: float | None = None,
+    mutation_type: str | None = None,
     matched_budget: bool = True,
 ) -> ValidationDecision:
     """Evaluate whether a mutated skill passes cross-task promotion gates.
 
     Inputs are never mutated. Gates are checked strictly in order:
-    1. ``origin_not_correct``
+    1. ``origin_not_correct`` (exempt when ``mutation_type == "instruction"``)
     2. ``same_origin_and_target_task``
     3. ``unmatched_budget``
     4. ``audit_disqualified``
@@ -257,7 +258,8 @@ def evaluate_transfer(
        measured against ``min(current_gen_base, all_time_incumbent)``)
     10. ``below_gain_or_noise_threshold`` (reject)
     """
-    if not origin_correct:
+    is_instruction = str(mutation_type or "").strip().lower() == "instruction"
+    if not origin_correct and not is_instruction:
         return _make_decision(
             promoted=False,
             reason="origin_not_correct",
@@ -458,6 +460,38 @@ def evaluate_transfer(
         audit_status=audit_status,
         evidence=evidence,
     )
+
+
+def evaluate_multi_task_outcomes(
+    target_decisions: list[dict[str, Any]],
+    *,
+    noise_multiplier: float = NOISE_MULTIPLIER,
+) -> tuple[bool, str]:
+    """Promote when: 0 correctness regressions, >=1 verified win, and no target regresses > noise_multiplier * noise."""
+    if not target_decisions:
+        return False, "no_valid_transfer_target"
+    hard_fail_reasons = {
+        "correctness_regression",
+        "audit_disqualified",
+        "origin_not_correct",
+        "same_origin_and_target_task",
+        "unmatched_budget",
+    }
+    for td in target_decisions:
+        reason = str(td.get("reason") or "")
+        if int(td.get("regression_count") or 0) > 0 or reason in hard_fail_reasons:
+            return False, reason or "correctness_regression"
+    wins = [td for td in target_decisions if td.get("promoted")]
+    if not wins:
+        return False, str(target_decisions[0].get("reason") or "below_gain_or_noise_threshold")
+    for td in target_decisions:
+        if td.get("promoted"):
+            continue
+        gain_pct = td.get("gain_pct")
+        noise_pct = float(td.get("noise_pct") or 0.0)
+        if gain_pct is not None and float(gain_pct) < -(float(noise_multiplier) * noise_pct):
+            return False, "latency_regression_exceeds_noise"
+    return True, "verified_multi_task_transfer"
 
 
 def _get_field(obj: Any, name: str, default: Any = None) -> Any:

@@ -147,9 +147,29 @@ class RunnerTests(unittest.TestCase):
                 "test/test_a.cu",
                 "test/test_b.cu",
                 "-arch=native",
+                "--ptxas-options=-v",
             ],
         )
         self.assertIs(build_kwargs["shell"], False)
+
+    def test_parse_ptxas_info_extracts_regs_smem_spills(self) -> None:
+        log = (
+            "ptxas info    : Used 48 registers, 2048 bytes smem, 360 bytes cmem[0]\n"
+            "ptxas info    : 16 bytes stack frame, 8 bytes spill stores, 12 bytes spill loads\n"
+            "ptxas info    : Used 32 registers, 4096 bytes smem\n"
+        )
+        parsed = runner.parse_ptxas_info(log)
+        self.assertEqual(
+            parsed,
+            {
+                "registers_per_thread": 48,
+                "smem_bytes": 4096,
+                "spill_bytes": 20,
+                "spill_stores_bytes": 8,
+                "spill_loads_bytes": 12,
+            },
+        )
+        self.assertIsNone(runner.parse_ptxas_info("compiled cleanly with no ptxas"))
 
     def test_run_case_correct_without_benchmark_command(self) -> None:
         case = _make_sample_case(benchmark_command=None)
